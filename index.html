@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hot Takes — Spicy Party Debate Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka (playful display) & Inter (clean UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            slatebg: '#0f1117',
+            carddark: '#181b25',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at top center, #2d1414 0%, #141218 45%, #0b0d13 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated subtle flame glow in background */
+    .bg-glow {
+      position: fixed;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 680px;
+      height: 420px;
+      background: radial-gradient(ellipse, rgba(249, 115, 22, 0.22) 0%, rgba(239, 68, 68, 0.12) 45%, transparent 75%);
+      filter: blur(50px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* 3D Card Flip Animation */
+    .card-scene {
+      perspective: 1200px;
+    }
+    .card-inner {
+      position: relative;
+      width: 100%;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .card-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Pop-in animation for modals & cards */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(12px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Shake animation when timer is low */
+    @keyframes subtlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .timer-urgent {
+      animation: subtlePulse 0.7s infinite;
+    }
+
+    /* Custom scrollbar for drawers */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255,255,255,0.04);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(249,115,22,0.45);
+      border-radius: 999px;
+    }
+
+    /* Confetti canvas overlay */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-orange-500 selection:text-white">
+  <div class="bg-glow"></div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Main App Container -->
+  <div class="relative z-10 min-h-screen flex flex-col">
+
+    <!-- Persistent Top Bar -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-[#0f1117]/80 border-b border-white/10">
+      <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <button id="home-btn" class="flex items-center gap-2 group focus:outline-none">
+          <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-500 via-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-600/30 text-xl group-hover:scale-105 transition">
+            🔥
+          </span>
+          <div class="text-left leading-tight">
+            <div class="font-display font-bold text-lg tracking-wide bg-gradient-to-r from-amber-200 via-orange-400 to-red-400 bg-clip-text text-transparent">
+              HOT TAKES
+            </div>
+            <div class="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">Party Debate Game</div>
+          </div>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <!-- Room Code Badge (visible in Multi-Device Room mode) -->
+          <button id="header-room-badge" title="Copy Room Invite Link" class="hidden px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs sm:text-sm font-bold text-emerald-200 flex items-center gap-1.5 transition active:scale-95">
+            <span>📡</span>
+            <span id="header-room-code">----</span>
+          </button>
+
+          <!-- TTS Quick Toggle (visible anytime) -->
+          <button id="header-tts-btn" title="Toggle Read Cards Aloud (TTS)" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-slate-300 flex items-center gap-1.5 transition active:scale-95">
+            <span id="header-tts-icon">🔇</span>
+            <span class="hidden md:inline">TTS</span>
+          </button>
+
+          <!-- AI Imperial Judge Quick Toggle (visible anytime) -->
+          <button id="header-ai-btn" title="Toggle AI Imperial Judge Mode" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-slate-300 flex items-center gap-1.5 transition active:scale-95">
+            <span>🤖</span>
+            <span class="hidden md:inline">AI Judge</span>
+          </button>
+
+          <!-- Custom Card Button -->
+          <button id="open-custom-btn" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-amber-200 flex items-center gap-1.5 transition active:scale-95">
+            <span>➕</span>
+            <span class="hidden sm:inline">Add Card</span>
+          </button>
+
+          <!-- Scoreboard Drawer Button (visible in game) -->
+          <button id="open-scoreboard-btn" class="hidden px-3 py-2 rounded-xl bg-gradient-to-r from-orange-500/20 to-red-500/20 hover:from-orange-500/30 hover:to-red-500/30 border border-orange-500/40 text-xs sm:text-sm font-semibold text-orange-200 flex items-center gap-1.5 transition active:scale-95">
+            <span>🏆</span>
+            <span>Scores</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 sm:py-8">
+
+      <!-- ==================== 1. SETUP SCREEN ==================== -->
+      <section id="setup-screen" class="animate-pop space-y-6">
+        <!-- Hero Banner -->
+        <div class="text-center space-y-2 py-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-xs font-bold uppercase tracking-wider">
+            🌶️ 70+ Spicy Prompts Built-In
+          </div>
+          <h1 class="font-display text-4xl sm:text-5xl font-bold tracking-tight">
+            Ready to Start a <span class="bg-gradient-to-r from-red-400 via-orange-400 to-amber-300 bg-clip-text text-transparent">Friendly Argument?</span>
+          </h1>
+          <p class="text-slate-300 max-w-xl mx-auto text-sm sm:text-base">
+            Take turns as the Judge, pick a stance on outrageous opinions, debate for 60 seconds, and crown the ultimate hot-take champion.
+          </p>
+        </div>
+
+        <!-- Setup Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+          <!-- Left Column: Players / Teams & Multi-Device Room -->
+          <div class="lg:col-span-7 bg-carddark/90 border border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
+            <!-- Connection Mode Switcher: Pass & Play vs Multi-Device Room -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Play Style</div>
+              <div class="inline-flex bg-black/50 p-1 rounded-xl border border-white/10 text-xs font-bold">
+                <button id="playstyle-local-btn" type="button" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow transition">
+                  📱 Pass &amp; Play
+                </button>
+                <button id="playstyle-room-btn" type="button" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+                  🌐 Multi-Device Room
+                </button>
+              </div>
+            </div>
+
+            <!-- Multi-Device Room Panel -->
+            <div id="room-mode-panel" class="hidden space-y-3 p-4 rounded-2xl bg-emerald-950/20 border border-emerald-500/30">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-sm font-display font-bold text-emerald-200 flex items-center gap-2">
+                  <span>📡</span> Multi-Device Room Sync
+                </div>
+                <span id="room-status-pill" class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold uppercase text-slate-300">
+                  Not Connected
+                </span>
+              </div>
+
+              <!-- Host / Join Toggle -->
+              <div id="room-setup-actions" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input id="room-my-name" type="text" maxlength="20" placeholder="Your name (e.g., Alex)"
+                    class="w-full bg-black/40 border border-white/15 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm outline-none placeholder:text-slate-500" />
+                  <button id="create-room-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-bold text-sm shadow-lg transition active:scale-95">
+                    ➕ Create Room (Host)
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-2 text-[11px] uppercase tracking-wider text-slate-400">
+                  <span class="flex-1 h-px bg-white/10"></span>
+                  <span>or join an existing room</span>
+                  <span class="flex-1 h-px bg-white/10"></span>
+                </div>
+
+                <div class="flex gap-2">
+                  <input id="join-room-code-input" type="text" maxlength="4" placeholder="CODE (e.g. HOT9)"
+                    class="flex-1 uppercase tracking-widest font-display font-bold text-center bg-black/40 border border-white/15 focus:border-emerald-400 rounded-xl px-3 py-2.5 text-sm outline-none placeholder:text-slate-500" />
+                  <button id="join-room-btn" type="button" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm transition active:scale-95">
+                    Join Room
+                  </button>
+                </div>
+              </div>
+
+              <!-- Connected Room Info & QR -->
+              <div id="room-connected-info" class="hidden space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-black/40 p-3 rounded-xl border border-emerald-500/30">
+                  <div class="space-y-1">
+                    <div class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold">Room Code</div>
+                    <div id="display-room-code" class="font-display text-3xl font-bold tracking-widest text-white">----</div>
+                    <div class="flex items-center gap-2 pt-1">
+                      <button id="copy-room-link-btn" type="button" class="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-bold text-emerald-200 transition">
+                        📋 Copy Share Link
+                      </button>
+                      <button id="leave-room-btn" type="button" class="px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-xs font-bold text-red-200 transition">
+                        Leave
+                      </button>
+                    </div>
+                  </div>
+                  <div class="bg-white p-1.5 rounded-xl shrink-0">
+                    <img id="room-qr-img" src="" alt="Room QR Code" class="w-20 h-20 rounded-lg" onerror="this.style.display='none'" />
+                  </div>
+                </div>
+                <p id="room-role-hint" class="text-xs text-slate-300">Share the code or QR with friends on their phones so everyone can unmute their own mic!</p>
+
+                <!-- Optional WebRTC Video + Audio Toggle -->
+                <button id="setup-video-toggle" type="button" class="w-full flex items-center justify-between gap-2 p-3 rounded-2xl border border-white/15 bg-black/40 hover:bg-white/5 text-left transition active:scale-[0.98]">
+                  <div>
+                    <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                      <span>📹</span> Enable Video + Audio Tiles
+                    </div>
+                    <div class="text-[11px] text-slate-400">Optional WebRTC cameras for remote players (default OFF)</div>
+                  </div>
+                  <span id="setup-video-pill" class="w-10 h-6 rounded-full bg-white/15 relative transition shrink-0">
+                    <span id="setup-video-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+
+      <!-- ==================== 2. GAMEPLAY SCREEN ==================== -->
+      <section id="game-screen" class="hidden space-y-5">
+
+        <!-- Optional Compact WebRTC Video + Audio Strip (Multi-Device Room Mode) -->
+        <div id="video-strip-container" class="hidden bg-carddark/90 border border-emerald-500/30 rounded-2xl p-3 space-y-2.5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-bold text-emerald-200">
+              <span>📹</span>
+              <span>Live Video &amp; Audio</span>
+              <span id="video-status-badge" class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold uppercase text-slate-300">Cam Off</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="video-cam-toggle-btn" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 transition active:scale-95">
+                <span id="video-cam-icon">📷</span>
+                <span id="video-cam-label">Cam On</span>
+              </button>
+              <button id="video-mic-toggle-btn" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 transition active:scale-95">
+                <span id="video-mic-icon">🔇</span>
+                <span id="video-mic-label">Mic Unmute</span>
+              </button>
+            </div>
+          </div>
+          <div id="video-tiles-strip" class="flex gap-2.5 overflow-x-auto pb-1"></div>
+        </div>
+
+        <!-- Round & Judge Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-carddark/80 border border-white/10 rounded-2xl px-4 py-3">
+          <div class="flex items-center gap-3">
+            <span class="px-3 py-1 rounded-xl bg-white/10 text-xs font-bold uppercase tracking-wider text-amber-200">
+              Round <span id="round-number">1</span>
+            </span>
+            <div class="text-sm">
+              <span class="text-slate-400">Judge:</span>
+              <span id="judge-name" class="font-display font-bold text-orange-300 ml-1 text-base">—</span>
+              <span class="ml-1">⚖️</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs font-semibold text-slate-300">
+            <span>Goal: <strong id="goal-display" class="text-amber-300">5 pts</strong></span>
+            <span class="text-white/20">•</span>
+            <span id="cards-left-display">72 left</span>
+          </div>
+        </div>
+
+        <!-- Hot Take 3D Flip Card -->
+        <div class="card-scene max-w-2xl mx-auto">
+          <div id="card-inner" class="card-inner min-h-[250px] sm:min-h-[280px]">
+            <!-- Front Face (Active Prompt) -->
+            <div class="card-face w-full min-h-[250px] sm:min-h-[280px] rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl border border-orange-400/40 relative overflow-hidden"
+                 style="background: linear-gradient(145deg, #b91c1c 0%, #ea580c 55%, #f59e0b 100%);">
+              <!-- Subtle watermark -->
+              <div class="absolute -right-8 -bottom-10 text-[150px] opacity-10 pointer-events-none select-none">🌶️</div>
+
+              <div class="flex items-center justify-between gap-2 relative z-10">
+                <span id="card-category-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/30 backdrop-blur text-xs font-bold uppercase tracking-wider text-amber-100 border border-white/20">
+                  🌶️ Spicy Food
+                </span>
+                <span id="card-custom-badge" class="hidden px-2.5 py-1 rounded-full bg-white text-red-700 text-[11px] font-extrabold uppercase tracking-wider">
+                  Custom
+                </span>
+              </div>
+
+              <div class="my-5 relative z-10">
+                <p id="card-prompt-text" class="font-display text-2xl sm:text-3xl md:text-4xl font-bold text-white leading-snug drop-shadow">
+                  Loading hot take...
+                </p>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 relative z-10">
+                <span class="text-xs font-bold uppercase tracking-widest text-white/80">
+                  Hot Takes • Debate Card
+                </span>
+                <div class="flex items-center gap-2">
+                  <button id="read-again-btn" class="px-3 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                    <span>🔊</span> Read Again
+                  </button>
+                  <button id="skip-card-btn" class="px-3.5 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                    <span>🔄</span> Skip / Redraw
+                  </button>
+                </div>
+              </div>
+            </div>
+        <!-- Judge Verdict Section (Human Mode) -->
+        <div id="human-verdict-section" class="max-w-2xl mx-auto bg-gradient-to-br from-[#231919] to-[#171923] border border-orange-500/30 rounded-3xl p-5 space-y-4 shadow-xl">
+          <div>
+            <h3 class="font-display text-lg font-bold flex items-center gap-2">
+              <span>⚖️</span> 2. Judge Verdict
+            </h3>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Which side made the better argument? Award <strong>+1 point</strong> to every player/team on that stance.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button data-verdict="agree" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-red-600/20 transition active:scale-95">
+              AGREE 🔥 Wins
+            </button>
+            <button data-verdict="disagree" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-sky-600 to-cyan-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-sky-600/20 transition active:scale-95">
+              DISAGREE 🧊 Wins
+            </button>
+            <button data-verdict="depends" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-purple-600/20 transition active:scale-95">
+              IT DEPENDS 🤷 Wins
+            </button>
+          </div>
+        </div>
+
+        <!-- AI Imperial Judge Section (AI Mode) -->
+        <div id="ai-judge-section" class="hidden max-w-2xl mx-auto bg-gradient-to-br from-[#231426] via-[#1c1624] to-[#131824] border border-amber-400/40 rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-lg sm:text-xl font-bold flex items-center gap-2 text-amber-200">
+                <span>🤖</span> 2. AI Imperial Judge Courtroom
+              </h3>
+              <p class="text-xs text-slate-300 mt-0.5">
+                Speak into your mic (or type/edit below) for each side. The Imperial Judge will weigh both arguments and crown the winner!
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-bold uppercase tracking-wider">
+              Mic + AI
+            </span>
+          </div>
+
+          <!-- Per-Phone Mute/Unmute Mic Bar (Multi-Device Room Mode) -->
+          <div id="room-mic-bar" class="hidden flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-2xl bg-black/40 border border-emerald-500/30">
+            <div class="flex items-center gap-2.5">
+              <span id="my-mic-status-icon" class="text-2xl">🔇</span>
+              <div>
+                <div class="text-xs font-bold text-white">Your Phone Microphone</div>
+                <div id="my-mic-status-text" class="text-[11px] text-slate-400">Muted — tap to speak your argument</div>
+              </div>
+            </div>
+            <button id="my-mic-toggle-btn" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-sm shadow-lg transition active:scale-95 flex items-center justify-center gap-2">
+              <span id="my-mic-btn-icon">🎙️</span>
+              <span id="my-mic-btn-label">Unmute to Speak</span>
+            </button>
+          </div>
+
+          <!-- Argument Capture Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- AGREE Side -->
+            <div class="p-3.5 rounded-2xl bg-red-950/30 border border-red-500/30 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-red-200">Agree Side 🔥</span>
+                <button id="rec-agree-btn" type="button" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                  <span id="rec-agree-dot">🎙️</span>
+                  <span id="rec-agree-label">Record</span>
+                </button>
+              </div>
+              <textarea id="agree-arg-input" rows="3" placeholder="Click Record and speak, or type the AGREE argument here..."
+                class="w-full bg-black/40 border border-white/15 focus:border-red-400 rounded-xl p-2.5 text-xs sm:text-sm text-white outline-none resize-none placeholder:text-slate-500"></textarea>
+            </div>
+
+            <!-- DISAGREE Side -->
+            <div class="p-3.5 rounded-2xl bg-sky-950/30 border border-sky-500/30 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-sky-200">Disagree Side 🧊</span>
+                <button id="rec-disagree-btn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                  <span id="rec-disagree-dot">🎙️</span>
+                  <span id="rec-disagree-label">Record</span>
+                </button>
+              </div>
+              <textarea id="disagree-arg-input" rows="3" placeholder="Click Record and speak, or type the DISAGREE argument here..."
+                class="w-full bg-black/40 border border-white/15 focus:border-sky-400 rounded-xl p-2.5 text-xs sm:text-sm text-white outline-none resize-none placeholder:text-slate-500"></textarea>
+            </div>
+          </div>
+
+          <button id="summon-ai-judge-btn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-fuchsia-600 hover:brightness-110 text-white font-display font-bold text-base sm:text-lg shadow-xl transition active:scale-[0.98] flex items-center justify-center gap-2">
+            <span>⚖️</span> Summon AI Imperial Judge Verdict
+          </button>
+
+          <!-- AI Verdict Result Card -->
+          <div id="ai-verdict-result" class="hidden p-4 rounded-2xl bg-black/40 border border-amber-400/50 space-y-3 animate-pop">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-widest text-amber-300">👑 Imperial Verdict</span>
+              <span id="ai-verdict-winner-badge" class="px-3 py-1 rounded-full bg-amber-500 text-black text-xs font-extrabold uppercase">AGREE WINS</span>
+            </div>
+            <p id="ai-verdict-text" class="text-sm text-slate-100 leading-relaxed"></p>
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button id="ai-read-verdict-btn" type="button" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-amber-200 transition">
+                🔊 Read Verdict
+              </button>
+              <button id="ai-award-next-btn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95">
+                Award Points & Next Round →
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+
+      <!-- ==================== 3. VICTORY SCREEN ==================== -->
+      <section id="victory-screen" class="hidden animate-pop max-w-xl mx-auto text-center space-y-6 py-6">
+        <div class="bg-carddark/95 border border-amber-400/40 rounded-3xl p-7 sm:p-9 shadow-2xl space-y-5">
+          <div class="text-6xl animate-bounce">🏆</div>
+          <div class="space-y-1">
+            <div class="text-xs font-bold uppercase tracking-widest text-amber-300">Champion Crowned!</div>
+            <h2 id="winner-names" class="font-display text-3xl sm:text-4xl font-bold bg-gradient-to-r from-amber-200 via-orange-400 to-red-400 bg-clip-text text-transparent">
+              Player Name
+            </h2>
+            <p class="text-slate-300 text-sm">Officially owns the spiciest opinions at the table.</p>
+          </div>
+
+          <div id="final-standings" class="text-left space-y-2 pt-2">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+            <button id="play-again-btn" class="py-3.5 px-5 rounded-2xl bg-gradient-to-r from-red-500 via-orange-500 to-amber-500 hover:brightness-110 text-white font-display font-bold text-lg shadow-lg transition active:scale-95">
+              🔥 Play Again
+            </button>
+            <button id="back-to-setup-btn" class="py-3.5 px-5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-display font-bold text-lg transition active:scale-95">
+              ⚙️ Change Setup
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+  <!-- ==================== SCOREBOARD DRAWER ==================== -->
+  <div id="scoreboard-backdrop" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"></div>
+  <aside id="scoreboard-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-sm bg-[#141720] border-l border-white/10 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-4 border-b border-white/10 flex items-center justify-between">
+      <h2 class="font-display text-xl font-bold flex items-center gap-2">
+        <span>🏆</span> Live Leaderboard
+      </h2>
+      <button id="close-scoreboard-btn" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-5">
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Standings</div>
+        <div id="drawer-standings" class="space-y-2"></div>
+      </div>
+
+      <div>
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Round History</div>
+        <div id="drawer-history" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </aside>
+
+
+  <!-- ==================== CUSTOM CARD MODAL ==================== -->
+  <div id="custom-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="animate-pop w-full max-w-md bg-[#181b25] border border-white/15 rounded-3xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-xl font-bold flex items-center gap-2">
+          <span>✍️</span> Add Custom Hot Take
+        </h3>
+        <button id="close-custom-btn" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Category</label>
+          <select id="custom-category-select" class="w-full bg-black/40 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-orange-400">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Your Spicy Opinion</label>
+          <textarea id="custom-prompt-input" rows="3" maxlength="160" placeholder="e.g., Cereal is technically a cold soup and shouldn't be eaten for breakfast."
+            class="w-full bg-black/40 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-orange-400 resize-none"></textarea>
+        </div>
+      </div>
+
+      <button id="save-custom-card-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-500 to-orange-500 hover:brightness-110 font-bold text-sm text-white shadow-lg transition active:scale-95">
+        Save Card to Deck
+      </button>
+
+      <!-- Existing custom cards list -->
+      <div class="pt-3 border-t border-white/10">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Your Saved Cards</div>
+        <div id="custom-cards-list" class="max-h-36 overflow-y-auto space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-orange-400/50 text-amber-100 text-sm font-semibold shadow-2xl">
+    Toast message
+  </div>
+
+  <!-- Firebase Room Sync Module (Optional Multi-Device Mode) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.HotTakesCloud = {
+      available: false,
+      db: null,
+      auth: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'hot-takes-app',
+      unsubscribe: null,
+      signalUnsubscribes: [],
+      user: null,
+
+      async init() {
+        try {
+          if (typeof __firebase_config === 'undefined') {
+            return false;
+          }
+          const config = JSON.parse(__firebase_config);
+          const app = initializeApp(config);
+          this.db = getFirestore(app);
+          this.auth = getAuth(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(this.auth, __initial_auth_token);
+            this.user = cred.user;
+          } else {
+            const cred = await signInAnonymously(this.auth);
+            this.user = cred.user;
+          }
+          this.available = true;
+          return true;
+        } catch (err) {
+          this.available = false;
+          return false;
+        }
+      },
+
+      roomRef(code) {
+        return doc(this.db, 'artifacts', this.appId, 'public', 'data', 'hot_takes_rooms', code.toUpperCase());
+      },
+
+      async createRoom(code, initialState) {
+        if (!this.available || !this.user) throw new Error('Cloud sync unavailable');
+        await setDoc(this.roomRef(code), initialState);
+      },
+
+      async joinRoom(code) {
+        if (!this.available || !this.user) throw new Error('Cloud sync unavailable');
+        const snap = await getDoc(this.roomRef(code));
+        return snap.exists() ? snap.data() : null;
+      },
+
+      async updateRoom(code, partial) {
+        if (!this.available || !this.user) return;
+        await updateDoc(this.roomRef(code), partial);
+      },
+
+      subscribeRoom(code, onChange, onError) {
+        if (this.unsubscribe) {
+          this.unsubscribe();
+          this.unsubscribe = null;
+        }
+        if (!this.available || !this.user) return;
+        this.unsubscribe = onSnapshot(
+          this.roomRef(code),
+          (snap) => {
+            if (snap.exists()) onChange(snap.data());
+          },
+          (err) => {
+            if (onError) onError(err);
+          }
+        );
+      },
+
+      // ---- WebRTC Signaling Helpers (Firestore Subcollections) ----
+      signalCollection(code, type) {
+        return collection(this.db, 'artifacts', this.appId, 'public', 'data', 'hot_takes_rooms', code.toUpperCase(), type);
+      },
+
+      async sendSignal(code, type, payload) {
+        if (!this.available || !this.user) return;
+        await addDoc(this.signalCollection(code, type), {
+          ...payload,
+          createdAt: Date.now(),
+        });
+      },
+
+      subscribeSignals(code, type, onSignal) {
+        if (!this.available || !this.user) return () => {};
+        const unsub = onSnapshot(
+          this.signalCollection(code, type),
+          (snap) => {
+            snap.docChanges().forEach((change) => {
+              if (change.type === 'added') {
+                onSignal(change.doc.data(), change.doc.id);
+              }
+            });
+          },
+          () => {}
+        );
+        this.signalUnsubscribes.push(unsub);
+        return unsub;
+      },
+
+      clearSignalListeners() {
+        this.signalUnsubscribes.forEach((fn) => {
+          try { fn(); } catch {}
+        });
+        this.signalUnsubscribes = [];
+      },
+
+      leave() {
+        if (this.unsubscribe) {
+          this.unsubscribe();
+          this.unsubscribe = null;
+        }
+        this.clearSignalListeners();
+      }
+    };
+  </script>
+
+  <script>
+    // ==================== CATEGORIES & BUILT-IN DECK (72+ CARDS) ====================
+    const CATEGORIES = [
+      { id: 'food', label: 'Spicy Food', emoji: '🍕', color: 'from-red-500/20 to-orange-500/20' },
+      { id: 'life', label: 'Everyday Life', emoji: '🛒', color: 'from-amber-500/20 to-yellow-500/20' },
+      { id: 'pop', label: 'Pop Culture', emoji: '🎬', color: 'from-pink-500/20 to-rose-500/20' },
+      { id: 'dating', label: 'Relationships & Dating', emoji: '💘', color: 'from-fuchsia-500/20 to-purple-500/20' },
+      { id: 'tech', label: 'Unpopular Tech', emoji: '📱', color: 'from-sky-500/20 to-cyan-500/20' },
+      { id: 'work', label: 'Work & School', emoji: '💼', color: 'from-emerald-500/20 to-teal-500/20' },
+    ];
+
+    const BUILT_IN_CARDS = [
+      // Spicy Food (12)
+      { category: 'food', text: "Pineapple on pizza isn't just acceptable—it's better than pepperoni." },
+      { category: 'food', text: "Cereal is just breakfast soup, and soggy cereal is actually superior." },
+      { category: 'food', text: "Ketchup belongs in the pantry, not the fridge. Cold ketchup ruins fries." },
+      { category: 'food', text: "Boneless wings are just overpriced chicken nuggets with better PR." },
+      { category: 'food', text: "Pancakes are strictly worse than waffles in every measurable category." },
+      { category: 'food', text: "Ranch dressing makes almost every food taste worse, not better." },
+      { category: 'food', text: "Eating pizza with a fork and knife is totally valid when you don't want greasy hands." },
+      { category: 'food', text: "Breakfast for dinner is way better than breakfast in the morning." },
+      { category: 'food', text: "Dark chocolate is basically baking sadness dressed up as dessert." },
+      { category: 'food', text: "A hot dog is a sandwich, and refusing to admit it is stubborn." },
+      { category: 'food', text: "Iced coffee tastes better in the dead of winter than hot coffee ever does." },
+      { category: 'food', text: "Chips and salsa are better than the actual entrée at 90% of Mexican restaurants." },
+
+      // Everyday Life (12)
+      { category: 'life', text: "People who clap when the airplane lands should have to board last next time." },
+      { category: 'life', text: "Making your bed every morning is a complete waste of time—you're just messing it up again." },
+      { category: 'life', text: "Showering at night is objectively cleaner and better than showering in the morning." },
+      { category: 'life', text: "Reclining your airplane seat all the way back in economy should be outlawed." },
+      { category: 'life', text: "Folding socks is pointless. Just buy 20 identical pairs and toss them in a drawer." },
+      { category: 'life', text: "Returning your shopping cart is the single best measure of whether someone is a good person." },
+      { category: 'life', text: "Socks with sandals are actually genius comfort if you stop caring about fashion." },
+      { category: 'life', text: "Small talk about the weather is actually polite and useful, not awkward." },
+      { category: 'life', text: "Dogs are great, but cats are far better roommates for modern adults." },
+      { category: 'life', text: "Winter is way better than summer because you can always add layers, not remove them." },
+      { category: 'life', text: "Birthday adults shouldn't make everyone else sing at a restaurant." },
+      { category: 'life', text: "Sleeping with one foot outside the blanket is the ultimate temperature hack." },
+
+      // Pop Culture (12)
+      { category: 'pop', text: "The movie is better than the book at least half the time—we just pretend otherwise to sound smart." },
+      { category: 'pop', text: "Most superhero movies peaked years ago and now feel like loud homework." },
+      { category: 'pop', text: "The Office is good, but its superfans have turned quoting it into a personality trait." },
+      { category: 'pop', text: "Watching movies with subtitles on is the only civilized way to watch TV." },
+      { category: 'pop', text: "Spoilers actually make movies more enjoyable because you notice the foreshadowing." },
+      { category: 'pop', text: "Concerts are way more fun when everyone puts their phone away and stops recording." },
+      { category: 'pop', text: "Remakes aren't ruining childhoods—you're just nostalgic for being 12." },
+      { category: 'pop', text: "90s music wasn't better than today's music; we just only remember the good songs." },
+      { category: 'pop', text: "Reality TV is just modern soap opera, and there's zero shame in loving it." },
+      { category: 'pop', text: "Two-and-a-half-hour movies should be legally required to have an intermission." },
+      { category: 'pop', text: "Rewatching your comfort show for the 8th time beats starting a new prestige drama." },
+      { category: 'pop', text: "Movie theater popcorn is better than the actual movie 70% of the time." },
+
+      // Relationships & Dating (12)
+      { category: 'dating', text: "A coffee date is strictly superior to a fancy dinner date for a first meeting." },
+      { category: 'dating', text: "Double-texting isn't desperate—playing waiting games with text timers is." },
+      { category: 'dating', text: "You should never share your streaming passwords until you're officially exclusive." },
+      { category: 'dating', text: "Going to bed slightly mad is better than staying up until 3 AM repeating the same argument." },
+      { category: 'dating', text: "Split the bill on the first date unless one person specifically insisted on picking a pricey spot." },
+      { category: 'dating', text: "Being friends with an ex is completely healthy if both people genuinely moved on." },
+      { category: 'dating', text: "Taking a week-long road trip together tells you more about compatibility than six months of dating." },
+      { category: 'dating', text: "Separate blankets on the same bed is the secret to a happy, long-term relationship." },
+      { category: 'dating', text: "Couple Halloween costumes are peak romance—even the cheesy ones." },
+      { category: 'dating', text: "If someone is rude to the waiter, the date is immediately over." },
+      { category: 'dating', text: "You don't need the exact same hobbies; you just need the same sense of humor." },
+      { category: 'dating', text: "Matching outfits in public is adorable, not embarrassing." },
+
+      // Unpopular Tech (12)
+      { category: 'tech', text: "Voice notes longer than 30 seconds should come with a mandatory written summary." },
+      { category: 'tech', text: "Light mode during the day is actually easier to read than dark mode." },
+      { category: 'tech', text: "Smart fridges and Wi-Fi toasters are solutions desperately hunting for a problem." },
+      { category: 'tech', text: "Leaving read receipts turned ON is a power move that shows you have nothing to hide." },
+      { category: 'tech', text: "Wired headphones were peak technology—never charging them was pure freedom." },
+      { category: 'tech', text: "Group chats with more than 8 people should require a moderator and a mute button." },
+      { category: 'tech', text: "People with 1,000+ unread emails are living a calmer life than Inbox Zero people." },
+      { category: 'tech', text: "Autocorrect causes more embarrassing texts than it actually prevents." },
+      { category: 'tech', text: "Watching YouTube tutorials at 1.5x speed is the only way to preserve your sanity." },
+      { category: 'tech', text: "Physical buttons in cars are infinitely safer and better than giant touchscreens." },
+      { category: 'tech', text: "Taking a screenshot is faster and smarter than saving a bookmark you'll never open." },
+      { category: 'tech', text: "Flip phones were cooler than any modern slab smartphone." },
+
+      // Work & School (12)
+      { category: 'work', text: "At least 80% of all meetings could have been a three-sentence email." },
+      { category: 'work', text: "The 4-day workweek should already be the global standard everywhere." },
+      { category: 'work', text: "Group projects aren't bad—they're just brutally accurate training for real office jobs." },
+      { category: 'work', text: "Camera-off Zoom calls make everyone happier and more productive." },
+      { category: 'work', text: "Cursive handwriting should have stayed in the 1800s." },
+      { category: 'work', text: "Homework for kids under middle school does more harm than good." },
+      { category: 'work', text: "Saying 'Per my last email' is the politest legal way to start a duel." },
+      { category: 'work', text: "A 20-minute power nap at 2 PM should be a protected workplace right." },
+      { category: 'work', text: "Cover letters are just professional fan fiction and everyone knows it." },
+      { category: 'work', text: "High school should teach taxes and cooking instead of half the calculus curriculum." },
+      { category: 'work', text: "Replying 'Sounds good!' to an email is completely fine and doesn't need extra fluff." },
+      { category: 'work', text: "Dress codes for jobs where you never see customers make zero sense." },
+    ];
+
+    const STORAGE_KEY_CUSTOM_CARDS = 'hot_takes_custom_cards_v1';
+
+    // ==================== APP STATE ====================
+    const state = {
+      mode: 'players', // 'players' | 'teams'
+      players: ['Alex', 'Maya', 'Jordan', 'Sam'],
+      teams: ['Team Chili 🔥', 'Team Ice 🧊'],
+      selectedCategories: CATEGORIES.map(c => c.id),
+      pointsToWin: 5,
+      customCards: [],
+
+      // Active game state
+      deck: [],
+      currentCard: null,
+      round: 1,
+      judgeIndex: 0,
+      scores: {}, // { name: number }
+      stances: {}, // { name: 'agree' | 'disagree' | 'depends' | null }
+      history: [],
+
+      // Timer state
+      timerSeconds: 60,
+      timerRunning: false,
+      timerInterval: null,
+
+      // New feature toggles
+      ttsEnabled: false,
+      aiJudgeMode: false,
+
+      // AI Judge & Speech Recognition state
+      pendingAiWinner: null,
+      activeRecognition: null,
+      recordingSide: null, // 'agree' | 'disagree' | null
+
+      // Multi-Device Room state
+      playStyle: 'local', // 'local' | 'room'
+      roomCode: null,
+      isHost: false,
+      myName: '',
+      myMicUnmuted: false,
+      micStates: {}, // { playerName: boolean }
+      roomApplyingUpdate: false,
+
+      // WebRTC Video + Audio state (default OFF)
+      videoEnabled: false,
+      localCamOn: false,
+      localMicOn: false,
+      camStates: {}, // { playerName: boolean }
+      localStream: null,
+      peerConnections: {}, // { peerName: RTCPeerConnection }
+      remoteStreams: {}, // { peerName: MediaStream }
+      rtcStartedForRoom: null,
+    };
+
+    // ==================== HELPERS ====================
+    const $ = id => document.getElementById(id);
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) {
+        out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Share link copied to clipboard! 📋');
+      } catch {
+        showToast(`Room link: ${text}`);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg) {
+      const toast = $('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function loadCustomCards() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_CUSTOM_CARDS);
+        state.customCards = raw ? JSON.parse(raw) : [];
+      } catch {
+        state.customCards = [];
+      }
+    }
+
+    function saveCustomCards() {
+      localStorage.setItem(STORAGE_KEY_CUSTOM_CARDS, JSON.stringify(state.customCards));
+    }
+
+    function getCategoryMeta(catId) {
+      return CATEGORIES.find(c => c.id === catId) || CATEGORIES[0];
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function getActivePool() {
+      const all = [...BUILT_IN_CARDS, ...state.customCards.map(c => ({ ...c, custom: true }))];
+      return all.filter(card => state.selectedCategories.includes(card.category));
+    }
+
+    function getParticipants() {
+      return state.mode === 'teams' ? state.teams : state.players;
+    }
+
+    // ==================== TEXT-TO-SPEECH (TTS) ====================
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Speech synthesis is not supported in this browser.');
+        return;
+      }
+      stopSpeech();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function readCurrentCard(force = false) {
+      if (!state.currentCard) return;
+      if (!force && !state.ttsEnabled) return;
+      const cat = getCategoryMeta(state.currentCard.category);
+      speakText(`${cat.label}. ${state.currentCard.text}`);
+    }
+
+    // ==================== SPEECH RECOGNITION (MIC) ====================
+    function stopRecording() {
+      if (state.activeRecognition) {
+        try { state.activeRecognition.stop(); } catch {}
+        state.activeRecognition = null;
+      }
+      state.recordingSide = null;
+      $('rec-agree-label').textContent = 'Record';
+      $('rec-disagree-label').textContent = 'Record';
+      $('rec-agree-dot').textContent = '🎙️';
+      $('rec-disagree-dot').textContent = '🎙️';
+      $('rec-agree-btn').classList.remove('animate-pulse', 'ring-2', 'ring-white');
+      $('rec-disagree-btn').classList.remove('animate-pulse', 'ring-2', 'ring-white');
+    }
+
+    function toggleRecording(side) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Microphone transcription not supported here—just type the argument!');
+        return;
+      }
+
+      if (state.recordingSide === side) {
+        stopRecording();
+        return;
+      }
+
+      stopRecording();
+      stopSpeech();
+
+      const targetInput = side === 'agree' ? $('agree-arg-input') : $('disagree-arg-input');
+      const btn = side === 'agree' ? $('rec-agree-btn') : $('rec-disagree-btn');
+      const lbl = side === 'agree' ? $('rec-agree-label') : $('rec-disagree-label');
+      const dot = side === 'agree' ? $('rec-agree-dot') : $('rec-disagree-dot');
+
+      const recognition = new SpeechRec();
+      recognition.lang = 'en-US';
+      recognition.interimResults = true;
+      recognition.continuous = true;
+
+      let finalTranscript = targetInput.value.trim() ? targetInput.value.trim() + ' ' : '';
+
+      recognition.onstart = () => {
+        state.recordingSide = side;
+        state.activeRecognition = recognition;
+        lbl.textContent = 'Listening...';
+        dot.textContent = '🔴';
+        btn.classList.add('animate-pulse', 'ring-2', 'ring-white');
+      };
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += transcript + ' ';
+          } else {
+            interim += transcript;
+          }
+        }
+        targetInput.value = (finalTranscript + interim).trim();
+      };
+
+      recognition.onerror = (event) => {
+        stopRecording();
+        if (event.error === 'not-allowed') {
+          showToast('Mic permission denied. You can type the argument instead!');
+        } else {
+          showToast('Mic error. You can type or retry recording.');
+        }
+      };
+
+      recognition.onend = () => {
+        if (state.recordingSide === side) {
+          stopRecording();
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch {
+        stopRecording();
+        showToast('Could not start microphone.');
+      }
+    }
+
+    // ==================== AI IMPERIAL JUDGE (GEMINI API) ====================
+    async function summonImperialJudge() {
+      stopRecording();
+      stopSpeech();
+
+      const agreeArg = $('agree-arg-input').value.trim();
+      const disagreeArg = $('disagree-arg-input').value.trim();
+
+      if (!agreeArg || !disagreeArg) {
+        showToast('Please record or type an argument for BOTH sides first!');
+        return;
+      }
+
+      const btn = $('summon-ai-judge-btn');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-spin inline-block">⏳</span> The Imperial Judge is Deliberating...`;
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const prompt = `
+Hot Take Prompt: "${state.currentCard?.text || ''}"
+AGREE side argument: "${agreeArg}"
+DISAGREE side argument: "${disagreeArg}"
+
+You are the Imperial Judge of a spicy party debate game. Be theatrical, authoritative, witty, and fair. Briefly roast/comment on both sides' reasoning in 2-3 punchy sentences, and declare the definitive winning side: either "agree" or "disagree".
+`;
+
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              winner: { type: "STRING", enum: ["agree", "disagree"] },
+              commentary: { type: "STRING" }
+            },
+            required: ["winner", "commentary"]
+          }
+        }
+      };
+
+      try {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        const jsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parsed = jsonText ? JSON.parse(jsonText) : null;
+
+        if (!parsed || !parsed.winner || !parsed.commentary) {
+          throw new Error('Unexpected AI response');
+        }
+
+        state.pendingAiWinner = parsed.winner;
+        $('ai-verdict-winner-badge').textContent = parsed.winner === 'agree' ? 'AGREE 🔥 WINS' : 'DISAGREE 🧊 WINS';
+        $('ai-verdict-text').textContent = parsed.commentary;
+        $('ai-verdict-result').classList.remove('hidden');
+
+        if (state.ttsEnabled) {
+          speakText(`${parsed.commentary} Therefore, the ${parsed.winner} side wins!`);
+        }
+      } catch (err) {
+        showToast('Could not reach the AI Judge right now. Try again!');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>⚖️</span> Summon AI Imperial Judge Verdict`;
+      }
+    }
+
+    function syncToggleUI() {
+      // Setup screen pills
+      const ttsPill = $('setup-tts-pill');
+      const ttsKnob = $('setup-tts-knob');
+      const ttsBtn = $('setup-tts-toggle');
+      if (state.ttsEnabled) {
+        ttsPill.classList.replace('bg-white/15', 'bg-orange-500');
+        ttsKnob.style.transform = 'translateX(16px)';
+        ttsBtn.classList.add('border-orange-400/60', 'bg-orange-500/10');
+        $('header-tts-icon').textContent = '🔊';
+        $('header-tts-btn').classList.add('border-orange-400/60', 'bg-orange-500/20', 'text-amber-200');
+      } else {
+        ttsPill.classList.replace('bg-orange-500', 'bg-white/15');
+        ttsKnob.style.transform = 'translateX(0px)';
+        ttsBtn.classList.remove('border-orange-400/60', 'bg-orange-500/10');
+        $('header-tts-icon').textContent = '🔇';
+        $('header-tts-btn').classList.remove('border-orange-400/60', 'bg-orange-500/20', 'text-amber-200');
+      }
+
+      const aiPill = $('setup-ai-pill');
+      const aiKnob = $('setup-ai-knob');
+      const aiBtn = $('setup-ai-toggle');
+      if (state.aiJudgeMode) {
+        aiPill.classList.replace('bg-white/15', 'bg-amber-500');
+        aiKnob.style.transform = 'translateX(16px)';
+        aiBtn.classList.add('border-amber-400/60', 'bg-amber-500/10');
+        $('header-ai-btn').classList.add('border-amber-400/60', 'bg-amber-500/20', 'text-amber-200');
+      } else {
+        aiPill.classList.replace('bg-amber-500', 'bg-white/15');
+        aiKnob.style.transform = 'translateX(0px)';
+        aiBtn.classList.remove('border-amber-400/60', 'bg-amber-500/10');
+        $('header-ai-btn').classList.remove('border-amber-400/60', 'bg-amber-500/20', 'text-amber-200');
+      }
+
+      // Toggle Judge sections in game view
+      if (state.aiJudgeMode) {
+        $('human-verdict-section').classList.add('hidden');
+        $('ai-judge-section').classList.remove('hidden');
+      } else {
+        $('human-verdict-section').classList.remove('hidden');
+        $('ai-judge-section').classList.add('hidden');
+      }
+
+      // Show per-phone mic bar when in Multi-Device Room Mode
+      if (state.roomCode) {
+        $('room-mic-bar').classList.remove('hidden');
+        $('room-mic-bar').classList.add('flex');
+        $('header-room-badge').classList.remove('hidden');
+        $('header-room-code').textContent = state.roomCode;
+      } else {
+        $('room-mic-bar').classList.add('hidden');
+        $('room-mic-bar').classList.remove('flex');
+        $('header-room-badge').classList.add('hidden');
+      }
+
+      // Setup Video toggle pill
+      const vPill = $('setup-video-pill');
+      const vKnob = $('setup-video-knob');
+      const vBtn = $('setup-video-toggle');
+      if (vPill && vKnob && vBtn) {
+        if (state.videoEnabled) {
+          vPill.classList.replace('bg-white/15', 'bg-emerald-500');
+          vKnob.style.transform = 'translateX(16px)';
+          vBtn.classList.add('border-emerald-400/60', 'bg-emerald-500/10');
+        } else {
+          vPill.classList.replace('bg-emerald-500', 'bg-white/15');
+          vKnob.style.transform = 'translateX(0px)';
+          vBtn.classList.remove('border-emerald-400/60', 'bg-emerald-500/10');
+        }
+      }
+
+      // Show compact WebRTC Video strip when enabled in Room Mode
+      if (state.roomCode && state.videoEnabled) {
+        $('video-strip-container').classList.remove('hidden');
+        renderVideoTiles();
+      } else {
+        $('video-strip-container').classList.add('hidden');
+      }
+
+      if (!$('game-screen').classList.contains('hidden')) {
+        updateGameHeader();
+        renderStanceGrid();
+      }
+    }
+
+    // ==================== MULTI-DEVICE ROOM SYNC ====================
+    async function ensureCloudReady() {
+      if (!window.HotTakesCloud) return false;
+      if (window.HotTakesCloud.available) return true;
+      return await window.HotTakesCloud.init();
+    }
+
+    function buildRoomSnapshot(phase = 'setup') {
+      return {
+        phase,
+        mode: state.mode,
+        players: state.players,
+        teams: state.teams,
+        scores: state.scores,
+        stances: state.stances,
+        micStates: state.micStates,
+        camStates: state.camStates,
+        videoEnabled: state.videoEnabled,
+        round: state.round,
+        judgeIndex: state.judgeIndex,
+        pointsToWin: state.pointsToWin,
+        currentCard: state.currentCard,
+        aiJudgeMode: state.aiJudgeMode,
+        agreeArg: $('agree-arg-input')?.value || '',
+        disagreeArg: $('disagree-arg-input')?.value || '',
+        aiVerdict: state.pendingAiWinner
+          ? { winner: state.pendingAiWinner, commentary: $('ai-verdict-text')?.textContent || '' }
+          : null,
+        updatedAt: Date.now(),
+      };
+    }
+
+    async function pushRoomUpdate(partial) {
+      if (!state.roomCode || state.roomApplyingUpdate) return;
+      if (window.HotTakesCloud?.available) {
+        await window.HotTakesCloud.updateRoom(state.roomCode, { ...partial, updatedAt: Date.now() });
+      }
+    }
+
+    function applyRoomSnapshot(data) {
+      if (!data) return;
+      state.roomApplyingUpdate = true;
+      try {
+        if (Array.isArray(data.players)) state.players = data.players;
+        if (Array.isArray(data.teams)) state.teams = data.teams;
+        if (data.scores) state.scores = data.scores;
+        if (data.stances) state.stances = data.stances;
+        if (data.micStates) state.micStates = data.micStates;
+        if (data.camStates) state.camStates = data.camStates;
+        if (typeof data.videoEnabled === 'boolean') state.videoEnabled = data.videoEnabled;
+        if (typeof data.round === 'number') state.round = data.round;
+        if (typeof data.judgeIndex === 'number') state.judgeIndex = data.judgeIndex;
+        if (typeof data.pointsToWin === 'number') state.pointsToWin = data.pointsToWin;
+        if (typeof data.aiJudgeMode === 'boolean') state.aiJudgeMode = data.aiJudgeMode;
+
+        if (data.currentCard && (!state.currentCard || state.currentCard.text !== data.currentCard.text)) {
+          state.currentCard = data.currentCard;
+          const cat = getCategoryMeta(state.currentCard.category);
+          $('card-category-badge').textContent = `${cat.emoji} ${cat.label}`;
+          $('card-prompt-text').textContent = state.currentCard.text;
+          if (state.ttsEnabled) readCurrentCard(false);
+        }
+
+        if (typeof data.agreeArg === 'string' && document.activeElement !== $('agree-arg-input')) {
+          $('agree-arg-input').value = data.agreeArg;
+        }
+        if (typeof data.disagreeArg === 'string' && document.activeElement !== $('disagree-arg-input')) {
+          $('disagree-arg-input').value = data.disagreeArg;
+        }
+
+        if (data.aiVerdict && data.aiVerdict.winner) {
+          state.pendingAiWinner = data.aiVerdict.winner;
+          $('ai-verdict-winner-badge').textContent = data.aiVerdict.winner === 'agree' ? 'AGREE 🔥 WINS' : 'DISAGREE 🧊 WINS';
+          $('ai-verdict-text').textContent = data.aiVerdict.commentary || '';
+          $('ai-verdict-result').classList.remove('hidden');
+        } else {
+          state.pendingAiWinner = null;
+          $('ai-verdict-result').classList.add('hidden');
+        }
+
+        if (data.phase === 'playing') {
+          $('setup-screen').classList.add('hidden');
+          $('victory-screen').classList.add('hidden');
+          $('game-screen').classList.remove('hidden');
+          $('open-scoreboard-btn').classList.remove('hidden');
+          updateGameHeader();
+          renderStanceGrid();
+          renderScoreboard();
+        } else if (data.phase === 'victory') {
+          showVictoryScreen();
+        } else {
+          renderPlayersList();
+        }
+
+        syncToggleUI();
+        if (state.roomCode && state.videoEnabled && state.rtcStartedForRoom !== state.roomCode) {
+          initWebRTCSignaling();
+        }
+      } finally {
+        state.roomApplyingUpdate = false;
+      }
+    }
+
+    function showConnectedRoomUI(code, isHost) {
+      state.roomCode = code;
+      state.isHost = isHost;
+      $('room-setup-actions').classList.add('hidden');
+      $('room-connected-info').classList.remove('hidden');
+      $('display-room-code').textContent = code;
+      $('room-status-pill').textContent = isHost ? 'Host Live' : 'Joined';
+      $('room-status-pill').className = 'px-2 py-0.5 rounded-full bg-emerald-500/30 text-[10px] font-bold uppercase text-emerald-200';
+      $('room-role-hint').textContent = isHost
+        ? 'You are the Host! Share the code or QR link with friends on their phones.'
+        : 'Connected! Wait for the Host to start the game, then unmute your mic to argue.';
+
+      const shareUrl = `${window.location.origin}${window.location.pathname}?room=${code}`;
+      $('room-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(shareUrl)}`;
+      syncToggleUI();
+    }
+
+    async function handleCreateRoom() {
+      const name = ($('room-my-name').value.trim() || 'Host');
+      state.myName = name;
+      if (!state.players.includes(name)) state.players.unshift(name);
+      state.micStates[name] = false;
+
+      const ready = await ensureCloudReady();
+      if (!ready) {
+        showToast('Cloud room sync is not configured here—continuing in Pass & Play mode!');
+        return;
+      }
+
+      const code = generateRoomCode();
+      try {
+        await window.HotTakesCloud.createRoom(code, buildRoomSnapshot('setup'));
+        showConnectedRoomUI(code, true);
+        window.HotTakesCloud.subscribeRoom(code, applyRoomSnapshot, () => {
+          showToast('Room sync connection lost.');
+        });
+        showToast(`Room ${code} created! Share the code with friends.`);
+      } catch {
+        showToast('Could not create room. Try Pass & Play mode!');
+      }
+    }
+
+    async function handleJoinRoom() {
+      const name = ($('room-my-name').value.trim() || `Player${Math.floor(Math.random() * 90 + 10)}`);
+      const code = $('join-room-code-input').value.trim().toUpperCase();
+      if (code.length !== 4) {
+        showToast('Enter a 4-character Room Code (e.g., HOT9).');
+        return;
+      }
+
+      const ready = await ensureCloudReady();
+      if (!ready) {
+        showToast('Cloud room sync is not configured here—use Pass & Play mode!');
+        return;
+      }
+
+      try {
+        const room = await window.HotTakesCloud.joinRoom(code);
+        if (!room) {
+          showToast(`Room ${code} not found. Double-check the code!`);
+          return;
+        }
+        state.myName = name;
+        const players = Array.isArray(room.players) ? [...room.players] : [];
+        if (!players.includes(name)) players.push(name);
+        const micStates = { ...(room.micStates || {}), [name]: false };
+
+        await window.HotTakesCloud.updateRoom(code, { players, micStates });
+        showConnectedRoomUI(code, false);
+        window.HotTakesCloud.subscribeRoom(code, applyRoomSnapshot, () => {
+          showToast('Room sync connection lost.');
+        });
+        applyRoomSnapshot({ ...room, players, micStates });
+        showToast(`Joined Room ${code}!`);
+      } catch {
+        showToast('Could not join room. Check the code and try again.');
+      }
+    }
+
+    function handleLeaveRoom() {
+      cleanupWebRTC();
+      if (window.HotTakesCloud) window.HotTakesCloud.leave();
+      stopRecording();
+      state.roomCode = null;
+      state.isHost = false;
+      state.myMicUnmuted = false;
+      $('room-setup-actions').classList.remove('hidden');
+      $('room-connected-info').classList.add('hidden');
+      $('room-status-pill').textContent = 'Not Connected';
+      $('room-status-pill').className = 'px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold uppercase text-slate-300';
+      syncToggleUI();
+      showToast('Left the room.');
+    }
+
+    // ==================== WEBRTC VIDEO + AUDIO STREAMING ====================
+    const RTC_CONFIG = {
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    };
+
+    function getAvatarColor(name) {
+      const palette = ['from-orange-500 to-red-600', 'from-cyan-500 to-blue-600', 'from-emerald-500 to-teal-600', 'from-fuchsia-500 to-purple-600', 'from-amber-500 to-orange-600'];
+      let hash = 0;
+      for (let i = 0; i < (name || '').length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      return palette[Math.abs(hash) % palette.length];
+    }
+
+    function updateVideoControlButtons() {
+      const camBtn = $('video-cam-toggle-btn');
+      const micBtn = $('video-mic-toggle-btn');
+      const badge = $('video-status-badge');
+
+      if (state.localCamOn) {
+        $('video-cam-icon').textContent = '📹';
+        $('video-cam-label').textContent = 'Cam Off';
+        camBtn.className = 'px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 text-xs font-bold text-white flex items-center gap-1.5 transition active:scale-95';
+        badge.textContent = 'Live';
+        badge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/30 text-[10px] font-bold uppercase text-emerald-200';
+      } else {
+        $('video-cam-icon').textContent = '📷';
+        $('video-cam-label').textContent = 'Cam On';
+        camBtn.className = 'px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 transition active:scale-95';
+        badge.textContent = 'Cam Off';
+        badge.className = 'px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold uppercase text-slate-300';
+      }
+
+      if (state.localMicOn) {
+        $('video-mic-icon').textContent = '🎙️';
+        $('video-mic-label').textContent = 'Mute Mic';
+        micBtn.className = 'px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 text-xs font-bold text-white flex items-center gap-1.5 transition active:scale-95';
+      } else {
+        $('video-mic-icon').textContent = '🔇';
+        $('video-mic-label').textContent = 'Mic Unmute';
+        micBtn.className = 'px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 transition active:scale-95';
+      }
+    }
+
+    function renderVideoTiles() {
+      const strip = $('video-tiles-strip');
+      if (!strip) return;
+      const participants = getParticipants();
+      strip.innerHTML = '';
+
+      participants.forEach((name) => {
+        const isSelf = name === state.myName;
+        const stream = isSelf ? state.localStream : state.remoteStreams[name];
+        const hasVideo = isSelf ? state.localCamOn && stream?.getVideoTracks().some(t => t.enabled) : Boolean(state.camStates[name] && stream);
+        const isMicLive = isSelf ? (state.localMicOn || state.myMicUnmuted) : Boolean(state.micStates[name]);
+
+        const tile = document.createElement('div');
+        tile.className = 'relative shrink-0 w-28 sm:w-32 h-24 rounded-xl overflow-hidden border border-white/15 bg-black/60 flex items-center justify-center';
+
+        if (hasVideo && stream) {
+          const video = document.createElement('video');
+          video.autoplay = true;
+          video.playsInline = true;
+          video.muted = isSelf; // Mute local preview to prevent audio feedback
+          video.srcObject = stream;
+          video.className = 'w-full h-full object-cover' + (isSelf ? ' scale-x-[-1]' : '');
+          tile.appendChild(video);
+        } else {
+          const avatar = document.createElement('div');
+          avatar.className = `w-11 h-11 rounded-full bg-gradient-to-br ${getAvatarColor(name)} flex items-center justify-center font-display font-bold text-white text-lg shadow`;
+          avatar.textContent = (name || '?').slice(0, 1).toUpperCase();
+          tile.appendChild(avatar);
+        }
+
+        const badge = document.createElement('div');
+        badge.className = 'absolute bottom-1 left-1 right-1 px-1.5 py-0.5 rounded-md bg-black/65 backdrop-blur flex items-center justify-between text-[10px] font-bold text-white';
+        badge.innerHTML = `<span class="truncate">${isSelf ? 'You' : name}</span><span>${isMicLive ? '🎙️' : '🔇'}</span>`;
+        tile.appendChild(badge);
+
+        strip.appendChild(tile);
+      });
+    }
+
+    async function getOrCreateLocalStream(wantVideo, wantAudio) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Camera/Mic streaming is not supported in this browser.');
+        return null;
+      }
+      if (!state.localStream) {
+        state.localStream = new MediaStream();
+      }
+      if (wantVideo && state.localStream.getVideoTracks().length === 0) {
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }, audio: false });
+          s.getVideoTracks().forEach(t => state.localStream.addTrack(t));
+        } catch {
+          showToast('Camera permission denied — staying in avatar/audio mode.');
+          return null;
+        }
+      }
+      if (wantAudio && state.localStream.getAudioTracks().length === 0) {
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          s.getAudioTracks().forEach(t => state.localStream.addTrack(t));
+        } catch {
+          showToast('Microphone permission denied — you can still type or play!');
+          return null;
+        }
+      }
+      return state.localStream;
+    }
+
+    function createPeerConnection(peerName) {
+      if (state.peerConnections[peerName]) return state.peerConnections[peerName];
+      const pc = new RTCPeerConnection(RTC_CONFIG);
+      state.peerConnections[peerName] = pc;
+
+      if (state.localStream) {
+        state.localStream.getTracks().forEach(track => pc.addTrack(track, state.localStream));
+      }
+
+      pc.ontrack = (event) => {
+        state.remoteStreams[peerName] = event.streams[0];
+        renderVideoTiles();
+      };
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate && state.roomCode && window.HotTakesCloud?.available) {
+          window.HotTakesCloud.sendSignal(state.roomCode, 'iceCandidates', {
+            from: state.myName,
+            to: peerName,
+            candidate: event.candidate.toJSON(),
+          });
+        }
+      };
+
+      return pc;
+    }
+
+    async function initWebRTCSignaling() {
+      if (!state.roomCode || !window.HotTakesCloud?.available || !state.myName) return;
+      state.rtcStartedForRoom = state.roomCode;
+
+      window.HotTakesCloud.subscribeSignals(state.roomCode, 'offers', async (sig) => {
+        if (sig.to !== state.myName || !sig.from || !sig.sdp) return;
+        const pc = createPeerConnection(sig.from);
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          await window.HotTakesCloud.sendSignal(state.roomCode, 'answers', {
+            from: state.myName,
+            to: sig.from,
+            sdp: answer,
+          });
+        } catch {}
+      });
+
+      window.HotTakesCloud.subscribeSignals(state.roomCode, 'answers', async (sig) => {
+        if (sig.to !== state.myName || !sig.from || !sig.sdp) return;
+        const pc = state.peerConnections[sig.from];
+        if (!pc) return;
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+        } catch {}
+      });
+
+      window.HotTakesCloud.subscribeSignals(state.roomCode, 'iceCandidates', async (sig) => {
+        if (sig.to !== state.myName || !sig.from || !sig.candidate) return;
+        const pc = state.peerConnections[sig.from];
+        if (!pc) return;
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
+        } catch {}
+      });
+    }
+
+    async function renegotiateWithAllPeers() {
+      if (!state.roomCode || !window.HotTakesCloud?.available) return;
+      const peers = getParticipants().filter(p => p !== state.myName);
+      for (const peerName of peers) {
+        const pc = createPeerConnection(peerName);
+        if (state.localStream) {
+          state.localStream.getTracks().forEach(track => {
+            const alreadyAdded = pc.getSenders().some(s => s.track && s.track.id === track.id);
+            if (!alreadyAdded) pc.addTrack(track, state.localStream);
+          });
+        }
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          await window.HotTakesCloud.sendSignal(state.roomCode, 'offers', {
+            from: state.myName,
+            to: peerName,
+            sdp: offer,
+          });
+        } catch {}
+      }
+    }
+
+    async function toggleLocalCamera() {
+      if (!state.localCamOn) {
+        const stream = await getOrCreateLocalStream(true, false);
+        if (!stream) return;
+        stream.getVideoTracks().forEach(t => t.enabled = true);
+        state.localCamOn = true;
+        await initWebRTCSignaling();
+        await renegotiateWithAllPeers();
+      } else {
+        if (state.localStream) state.localStream.getVideoTracks().forEach(t => t.enabled = false);
+        state.localCamOn = false;
+      }
+      state.camStates[state.myName] = state.localCamOn;
+      pushRoomUpdate({ camStates: state.camStates });
+      updateVideoControlButtons();
+      renderVideoTiles();
+    }
+
+    async function toggleLocalWebRTCMic() {
+      if (!state.localMicOn) {
+        const stream = await getOrCreateLocalStream(false, true);
+        if (!stream) return;
+        stream.getAudioTracks().forEach(t => t.enabled = true);
+        state.localMicOn = true;
+        state.myMicUnmuted = true;
+        await initWebRTCSignaling();
+        await renegotiateWithAllPeers();
+      } else {
+        if (state.localStream) state.localStream.getAudioTracks().forEach(t => t.enabled = false);
+        state.localMicOn = false;
+        state.myMicUnmuted = false;
+      }
+      state.micStates[state.myName] = state.localMicOn;
+      pushRoomUpdate({ micStates: state.micStates });
+      updateVideoControlButtons();
+      renderVideoTiles();
+    }
+
+    function cleanupWebRTC() {
+      Object.values(state.peerConnections).forEach(pc => {
+        try { pc.close(); } catch {}
+      });
+      state.peerConnections = {};
+      state.remoteStreams = {};
+      if (state.localStream) {
+        state.localStream.getTracks().forEach(t => {
+          try { t.stop(); } catch {}
+        });
+        state.localStream = null;
+      }
+      state.localCamOn = false;
+      state.localMicOn = false;
+      state.rtcStartedForRoom = null;
+      if (window.HotTakesCloud) window.HotTakesCloud.clearSignalListeners();
+    }
+
+    function toggleMyPhoneMic() {
+      const myStance = state.stances[state.myName];
+      const targetSide = myStance === 'disagree' ? 'disagree' : 'agree';
+
+      state.myMicUnmuted = !state.myMicUnmuted;
+      state.micStates[state.myName] = state.myMicUnmuted;
+
+      if (state.myMicUnmuted) {
+        $('my-mic-status-icon').textContent = '🎙️';
+        $('my-mic-status-text').textContent = `Live — speaking for ${targetSide.toUpperCase()}`;
+        $('my-mic-btn-icon').textContent = '🔇';
+        $('my-mic-btn-label').textContent = 'Mute Mic';
+        $('my-mic-toggle-btn').className = 'w-full sm:w-auto px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-display font-bold text-sm shadow-lg animate-pulse transition active:scale-95 flex items-center justify-center gap-2';
+        toggleRecording(targetSide);
+      } else {
+        $('my-mic-status-icon').textContent = '🔇';
+        $('my-mic-status-text').textContent = 'Muted — tap to speak your argument';
+        $('my-mic-btn-icon').textContent = '🎙️';
+        $('my-mic-btn-label').textContent = 'Unmute to Speak';
+        $('my-mic-toggle-btn').className = 'w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-display font-bold text-sm shadow-lg transition active:scale-95 flex items-center justify-center gap-2';
+        stopRecording();
+      }
+
+      pushRoomUpdate({ micStates: state.micStates });
+      renderStanceGrid();
+    }
+    function drawNextCard(animate = true) {
+      stopSpeech();
+      stopRecording();
+      if ($('agree-arg-input')) $('agree-arg-input').value = '';
+      if ($('disagree-arg-input')) $('disagree-arg-input').value = '';
+      if ($('ai-verdict-result')) $('ai-verdict-result').classList.add('hidden');
+      state.pendingAiWinner = null;
+
+      if (state.deck.length === 0) {
+        state.deck = shuffle(getActivePool());
+        showToast('Deck reshuffled! Fresh spice incoming 🌶️');
+      }
+
+      const applyCard = () => {
+        state.currentCard = state.deck.pop();
+        const cat = getCategoryMeta(state.currentCard.category);
+        $('card-category-badge').textContent = `${cat.emoji} ${cat.label}`;
+        $('card-prompt-text').textContent = state.currentCard.text;
+        if (state.currentCard.custom) {
+          $('card-custom-badge').classList.remove('hidden');
+        } else {
+          $('card-custom-badge').classList.add('hidden');
+        }
+        $('cards-left-display').textContent = `${state.deck.length} left`;
+        if (state.ttsEnabled) {
+          readCurrentCard(false);
+        }
+      };
+
+      if (!animate) {
+        applyCard();
+        return;
+      }
+
+      const inner = $('card-inner');
+      inner.classList.add('is-flipped');
+      setTimeout(() => {
+        applyCard();
+        inner.classList.remove('is-flipped');
+      }, 320);
+    }
+    function updateGameHeader() {
+      const participants = getParticipants();
+      $('round-number').textContent = state.round;
+      $('goal-display').textContent = `${state.pointsToWin} pts`;
+
+      if (state.aiJudgeMode) {
+        $('judge-name').textContent = 'AI Imperial Judge 🤖';
+      } else if (state.mode === 'teams') {
+        $('judge-name').textContent = 'Table Judge';
+      } else {
+        $('judge-name').textContent = participants[state.judgeIndex % participants.length];
+      }
+      $('cards-left-display').textContent = `${state.deck.length} left`;
+    }
+
+    function renderStanceGrid() {
+      const grid = $('stance-grid');
+      grid.innerHTML = '';
+      const participants = getParticipants();
+
+      participants.forEach((name, idx) => {
+        const isJudge = !state.aiJudgeMode && state.mode === 'players' && idx === state.judgeIndex;
+        const row = document.createElement('div');
+        row.className = `flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl border ${
+          isJudge
+            ? 'bg-orange-500/10 border-orange-400/40'
+            : 'bg-black/30 border-white/10'
+        }`;
+
+        const score = state.scores[name] || 0;
+        const micIcon = state.roomCode ? (state.micStates[name] ? ' <span title="Speaking" class="text-emerald-400">🎙️</span>' : ' <span title="Muted" class="text-slate-500">🔇</span>') : '';
+        if (isJudge) {
+          row.innerHTML = `
+            <div class="flex items-center gap-2 font-semibold text-sm">
+              <span>⚖️</span>
+              <span>${name}${micIcon}</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-orange-500/30 text-orange-200 font-bold uppercase">Judge</span>
+            </div>
+            <span class="text-xs font-bold text-amber-300">${score} pts</span>
+          `;
+        } else {
+          const current = state.stances[name];
+          const btnClass = (val, activeClasses) =>
+            `px-2.5 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 ${
+              current === val
+                ? activeClasses
+                : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+            }`;
+
+          row.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-sm">${name}${micIcon}</span>
+              <span class="text-[11px] text-amber-300 font-bold">${score} pts</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button data-player="${idx}" data-stance="agree" class="${btnClass('agree', 'bg-red-500/30 border-red-400 text-red-100')}">Agree 🔥</button>
+              <button data-player="${idx}" data-stance="disagree" class="${btnClass('disagree', 'bg-sky-500/30 border-sky-400 text-sky-100')}">Disagree 🧊</button>
+              <button data-player="${idx}" data-stance="depends" class="${btnClass('depends', 'bg-purple-500/30 border-purple-400 text-purple-100')}">Depends 🤷</button>
+            </div>
+          `;
+        }
+
+        grid.appendChild(row);
+      });
+
+      grid.querySelectorAll('[data-stance]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pName = participants[Number(btn.dataset.player)];
+          const st = btn.dataset.stance;
+          state.stances[pName] = state.stances[pName] === st ? null : st;
+          pushRoomUpdate({ stances: state.stances });
+          renderStanceGrid();
+        });
+      });
+    }
+
+    function submitVerdict(winningStance) {
+      const participants = getParticipants();
+      const winners = [];
+
+      participants.forEach((name, idx) => {
+        if (!state.aiJudgeMode && state.mode === 'players' && idx === state.judgeIndex) return;
+        if (state.stances[name] === winningStance) {
+          state.scores[name] = (state.scores[name] || 0) + 1;
+          winners.push(name);
+        }
+      });
+
+      const stanceLabel =
+        winningStance === 'agree' ? 'AGREE 🔥' :
+        winningStance === 'disagree' ? 'DISAGREE 🧊' : 'IT DEPENDS 🤷';
+
+      if (winners.length === 0) {
+        showToast(`No one picked ${stanceLabel}! Moving to next round.`);
+      } else {
+        showToast(`+1 pt to ${winners.join(', ')}!`);
+      }
+
+      state.history.unshift({
+        round: state.round,
+        prompt: state.currentCard?.text || '',
+        stance: stanceLabel,
+        winners,
+      });
+
+      renderScoreboard();
+
+      // Check for victory
+      const topScore = Math.max(...Object.values(state.scores));
+      if (topScore >= state.pointsToWin) {
+        showVictoryScreen();
+        return;
+      }
+
+      // Advance round & rotate judge
+      state.round += 1;
+      if (state.mode === 'players') {
+        state.judgeIndex = (state.judgeIndex + 1) % state.players.length;
+      }
+      resetStances();
+      updateGameHeader();
+      renderStanceGrid();
+      drawNextCard(true);
+      resetTimer();
+    }
+
+    function renderScoreboard() {
+      const standingsEl = $('drawer-standings');
+      const historyEl = $('drawer-history');
+
+      const sorted = Object.entries(state.scores).sort((a, b) => b[1] - a[1]);
+      standingsEl.innerHTML = sorted.map(([name, pts], idx) => `
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10">
+          <div class="flex items-center gap-2.5 font-semibold text-sm">
+            <span class="w-6 text-center">${idx === 0 && pts > 0 ? '👑' : `#${idx + 1}`}</span>
+            <span>${name}</span>
+          </div>
+          <span class="font-display font-bold text-amber-300">${pts} pts</span>
+        </div>
+      `).join('');
+
+      if (state.history.length === 0) {
+        historyEl.innerHTML = `<div class="text-slate-500 italic">No rounds completed yet.</div>`;
+      } else {
+        historyEl.innerHTML = state.history.map(item => `
+          <div class="p-3 rounded-xl bg-black/30 border border-white/10 space-y-1">
+            <div class="flex items-center justify-between text-[11px] font-bold">
+              <span class="text-orange-300">Round ${item.round}</span>
+              <span class="text-slate-300">${item.stance}</span>
+            </div>
+            <p class="text-slate-300 leading-snug line-clamp-2">"${item.prompt}"</p>
+            <div class="text-[11px] text-amber-200">
+              ${item.winners.length ? `Winners: ${item.winners.join(', ')}` : 'No points awarded'}
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function showVictoryScreen() {
+      $('game-screen').classList.add('hidden');
+      $('victory-screen').classList.remove('hidden');
+
+      const sorted = Object.entries(state.scores).sort((a, b) => b[1] - a[1]);
+      const maxPts = sorted[0][1];
+      const champs = sorted.filter(([, pts]) => pts === maxPts).map(([name]) => name);
+
+      $('winner-names').textContent = champs.join(' & ');
+      $('final-standings').innerHTML = sorted.map(([name, pts], idx) => `
+        <div class="flex items-center justify-between px-4 py-3 rounded-2xl ${
+          pts === maxPts
+            ? 'bg-gradient-to-r from-amber-500/20 to-red-500/20 border border-amber-400/50'
+            : 'bg-black/30 border border-white/10'
+        }">
+          <span class="font-semibold flex items-center gap-2">
+            <span>${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '•'}</span>
+            <span>${name}</span>
+          </span>
+          <span class="font-display font-bold text-amber-300">${pts} pts</span>
+        </div>
+      `).join('');
+
+      launchConfetti();
+    }
+
+    // ==================== 60-SECOND TIMER ====================
+    function updateTimerUI() {
+      const m = String(Math.floor(state.timerSeconds / 60)).padStart(2, '0');
+      const s = String(state.timerSeconds % 60).padStart(2, '0');
+      const disp = $('timer-display');
+      disp.textContent = `${m}:${s}`;
+      $('timer-bar').style.width = `${(state.timerSeconds / 60) * 100}%`;
+
+      if (state.timerSeconds <= 10 && state.timerSeconds > 0) {
+        disp.classList.add('text-red-400', 'timer-urgent');
+        disp.classList.remove('text-amber-300');
+      } else {
+        disp.classList.remove('text-red-400', 'timer-urgent');
+        disp.classList.add('text-amber-300');
+      }
+    }
+
+    function toggleTimer() {
+      if (state.timerRunning) {
+        clearInterval(state.timerInterval);
+        state.timerRunning = false;
+        $('timer-toggle-btn').textContent = 'Resume';
+      } else {
+        if (state.timerSeconds === 0) state.timerSeconds = 60;
+        state.timerRunning = true;
+        $('timer-toggle-btn').textContent = 'Pause';
+        state.timerInterval = setInterval(() => {
+          if (state.timerSeconds > 0) {
+            state.timerSeconds -= 1;
+            updateTimerUI();
+          } else {
+            clearInterval(state.timerInterval);
+            state.timerRunning = false;
+            $('timer-toggle-btn').textContent = 'Start';
+            showToast("Time's up! Judge, deliver your verdict ⚖️");
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(state.timerInterval);
+      state.timerRunning = false;
+      state.timerSeconds = 60;
+      $('timer-toggle-btn').textContent = 'Start';
+      updateTimerUI();
+    }
+
+    // ==================== CUSTOM CARDS MODAL ====================
+    function renderCustomCardsModal() {
+      const select = $('custom-category-select');
+      select.innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.emoji} ${c.label}</option>`).join('');
+
+      const list = $('custom-cards-list');
+      if (state.customCards.length === 0) {
+        list.innerHTML = `<div class="text-slate-500 italic">No custom cards yet. Add your first spicy take!</div>`;
+        return;
+      }
+
+      list.innerHTML = state.customCards.map((c, idx) => {
+        const meta = getCategoryMeta(c.category);
+        return `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-black/30 border border-white/10">
+            <div>
+              <span class="text-[10px] font-bold uppercase text-orange-300">${meta.emoji} ${meta.label}</span>
+              <p class="text-slate-200">${c.text}</p>
+            </div>
+            <button data-del-custom="${idx}" class="text-slate-400 hover:text-red-400 font-bold">✕</button>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-del-custom]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.customCards.splice(Number(btn.dataset.delCustom), 1);
+          saveCustomCards();
+          renderCustomCardsModal();
+          renderDeckToggles();
+        });
+      });
+    }
+
+    // ==================== CONFETTI CELEBRATION ====================
+    function launchConfetti() {
+      const canvas = $('confetti-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ['#ef4444', '#f97316', '#f59e0b', '#fde047', '#ffffff', '#fb7185'];
+      const particles = Array.from({ length: 140 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 200,
+        r: 4 + Math.random() * 6,
+        d: 2 + Math.random() * 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        tilt: Math.random() * 10 - 5,
+        tiltAngle: 0,
+        tiltSpeed: 0.05 + Math.random() * 0.08,
+      }));
+
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => {
+          p.y += p.d;
+          p.x += Math.sin(p.tiltAngle) * 1.6;
+          p.tiltAngle += p.tiltSpeed;
+
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.r, p.r * 0.55, p.tiltAngle, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        frames += 1;
+        if (frames < 240) {
+          requestAnimationFrame(draw);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      draw();
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    function initEvents() {
+      // Mode toggles
+      $('mode-players-btn').addEventListener('click', () => {
+        state.mode = 'players';
+        $('players-mode-panel').classList.remove('hidden');
+        $('teams-mode-panel').classList.add('hidden');
+        $('mode-players-btn').className = 'px-3 py-1.5 rounded-lg bg-gradient-to-r from-red-500 to-orange-500 text-white shadow transition';
+        $('mode-teams-btn').className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+      });
+
+      // Play Style toggles: Pass & Play vs Multi-Device Room
+      $('playstyle-local-btn').addEventListener('click', () => {
+        state.playStyle = 'local';
+        $('room-mode-panel').classList.add('hidden');
+        $('playstyle-local-btn').className = 'px-3 py-1.5 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow transition';
+        $('playstyle-room-btn').className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+      });
+      $('playstyle-room-btn').addEventListener('click', () => {
+        state.playStyle = 'room';
+        $('room-mode-panel').classList.remove('hidden');
+        $('playstyle-room-btn').className = 'px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow transition';
+        $('playstyle-local-btn').className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+      });
+
+      // Room actions
+      $('create-room-btn').addEventListener('click', handleCreateRoom);
+      $('join-room-btn').addEventListener('click', handleJoinRoom);
+      $('leave-room-btn').addEventListener('click', handleLeaveRoom);
+      $('my-mic-toggle-btn').addEventListener('click', toggleMyPhoneMic);
+      $('setup-video-toggle').addEventListener('click', () => {
+        state.videoEnabled = !state.videoEnabled;
+        pushRoomUpdate({ videoEnabled: state.videoEnabled });
+        syncToggleUI();
+        showToast(state.videoEnabled ? 'Video + Audio Tiles enabled 📹' : 'Video Tiles disabled');
+      });
+      $('video-cam-toggle-btn').addEventListener('click', toggleLocalCamera);
+      $('video-mic-toggle-btn').addEventListener('click', toggleLocalWebRTCMic);
+      const copyShareLink = () => {
+        if (!state.roomCode) return;
+        const shareUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}`;
+        copyTextToClipboard(shareUrl);
+      };
+      $('copy-room-link-btn').addEventListener('click', copyShareLink);
+      $('header-room-badge').addEventListener('click', copyShareLink);
+
+      // Sync typed transcripts in Multi-Device Room Mode
+      $('agree-arg-input').addEventListener('input', (e) => {
+        pushRoomUpdate({ agreeArg: e.target.value });
+      });
+      $('disagree-arg-input').addEventListener('input', (e) => {
+        pushRoomUpdate({ disagreeArg: e.target.value });
+      });
+
+      // Add player
+      const addPlayer = () => {
+        const input = $('new-player-input');
+        const name = input.value.trim();
+        if (!name) return;
+        if (state.players.includes(name)) {
+          showToast('That player is already added!');
+          return;
+        }
+        state.players.push(name);
+        input.value = '';
+        renderPlayersList();
+      };
+      $('add-player-btn').addEventListener('click', addPlayer);
+      $('new-player-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') addPlayer();
+      });
+
+      // Points selector
+      document.querySelectorAll('.pts-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pointsToWin = Number(btn.dataset.points);
+          document.querySelectorAll('.pts-btn').forEach(b => {
+            b.className = 'pts-btn py-2.5 rounded-xl border border-white/15 bg-black/30 hover:bg-white/10 font-bold text-sm transition';
+          });
+          btn.className = 'pts-btn py-2.5 rounded-xl border-2 border-orange-400 bg-orange-500/20 text-orange-200 font-bold text-sm transition';
+        });
+      });
+
+      // Toggle all decks
+      $('toggle-all-decks-btn').addEventListener('click', () => {
+        state.selectedCategories = CATEGORIES.map(c => c.id);
+        renderDeckToggles();
+      });
+
+      // Start game
+      $('start-game-btn').addEventListener('click', startGame);
+
+      // Skip / Redraw card
+      $('skip-card-btn').addEventListener('click', () => {
+        drawNextCard(true);
+        resetTimer();
+      });
+
+      // Read Again button
+      $('read-again-btn').addEventListener('click', () => {
+        readCurrentCard(true);
+      });
+
+      // TTS toggles (Setup + Header)
+      const toggleTts = () => {
+        state.ttsEnabled = !state.ttsEnabled;
+        if (!state.ttsEnabled) stopSpeech();
+        syncToggleUI();
+        showToast(state.ttsEnabled ? 'Read Cards Aloud enabled 🔊' : 'Read Cards Aloud muted 🔇');
+      };
+      $('setup-tts-toggle').addEventListener('click', toggleTts);
+      $('header-tts-btn').addEventListener('click', toggleTts);
+
+      // AI Imperial Judge toggles (Setup + Header)
+      const toggleAi = () => {
+        state.aiJudgeMode = !state.aiJudgeMode;
+        if (!state.aiJudgeMode) stopRecording();
+        syncToggleUI();
+        showToast(state.aiJudgeMode ? 'AI Imperial Judge Mode ON 🤖' : 'Human Judge Mode ON ⚖️');
+      };
+      $('setup-ai-toggle').addEventListener('click', toggleAi);
+      $('header-ai-btn').addEventListener('click', toggleAi);
+
+      // AI Judge Courtroom events
+      $('rec-agree-btn').addEventListener('click', () => toggleRecording('agree'));
+      $('rec-disagree-btn').addEventListener('click', () => toggleRecording('disagree'));
+      $('summon-ai-judge-btn').addEventListener('click', summonImperialJudge);
+      $('ai-read-verdict-btn').addEventListener('click', () => {
+        const text = $('ai-verdict-text').textContent;
+        if (text) speakText(text);
+      });
+      $('ai-award-next-btn').addEventListener('click', () => {
+        if (state.pendingAiWinner) {
+          submitVerdict(state.pendingAiWinner);
+        }
+      });
+
+      // Scoreboard drawer
+      const openDrawer = () => {
+        $('scoreboard-backdrop').classList.remove('hidden');
+        $('scoreboard-drawer').classList.remove('translate-x-full');
+      };
+      const closeDrawer = () => {
+        $('scoreboard-backdrop').classList.add('hidden');
+        $('scoreboard-drawer').classList.add('translate-x-full');
+      };
+      $('open-scoreboard-btn').addEventListener('click', openDrawer);
+      $('close-scoreboard-btn').addEventListener('click', closeDrawer);
+      $('scoreboard-backdrop').addEventListener('click', closeDrawer);
+
+      // Custom card modal
+      $('open-custom-btn').addEventListener('click', () => {
+        renderCustomCardsModal();
+        $('custom-modal').classList.remove('hidden');
+      });
+      $('close-custom-btn').addEventListener('click', () => $('custom-modal').classList.add('hidden'));
+      $('save-custom-card-btn').addEventListener('click', () => {
+        const text = $('custom-prompt-input').value.trim();
+        const category = $('custom-category-select').value;
+        if (text.length < 8) {
+          showToast('Write a slightly longer hot take!');
+          return;
+        }
+        state.customCards.push({ category, text, custom: true });
+        saveCustomCards();
+        $('custom-prompt-input').value = '';
+        renderCustomCardsModal();
+        renderDeckToggles();
+        showToast('Custom card added to your deck!');
+      });
+
+      // Victory & Navigation
+      $('play-again-btn').addEventListener('click', startGame);
+      const goSetup = () => {
+        resetTimer();
+        stopSpeech();
+        stopRecording();
+        $('game-screen').classList.add('hidden');
+        $('victory-screen').classList.add('hidden');
+        $('open-scoreboard-btn').classList.add('hidden');
+        $('setup-screen').classList.remove('hidden');
+        renderDeckToggles();
+      };
+      $('back-to-setup-btn').addEventListener('click', goSetup);
+      $('home-btn').addEventListener('click', goSetup);
+    }
+
+    // ==================== BOOTSTRAP ====================
+    loadCustomCards();
+    renderPlayersList();
+    renderDeckToggles();
+    syncToggleUI();
+    initEvents();
+
+    // Auto-open Join Room panel if opened via ?room=CODE share link
+    const urlRoomCode = new URLSearchParams(window.location.search).get('room');
+    if (urlRoomCode) {
+      $('playstyle-room-btn').click();
+      $('join-room-code-input').value = urlRoomCode.toUpperCase().slice(0, 4);
+    }
+  </script>
+</body>
+</html>
