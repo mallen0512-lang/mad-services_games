@@ -36,7 +36,6 @@
       overflow-x: hidden;
     }
 
-    /* Animated subtle flame glow in background */
     .bg-glow {
       position: fixed;
       top: -120px;
@@ -71,7 +70,6 @@
       transform: rotateY(180deg);
     }
 
-    /* Pop-in animation for modals & cards */
     @keyframes popIn {
       0% { opacity: 0; transform: scale(0.92) translateY(12px); }
       100% { opacity: 1; transform: scale(1) translateY(0); }
@@ -80,7 +78,6 @@
       animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* Shake animation when timer is low */
     @keyframes subtlePulse {
       0%, 100% { transform: scale(1); }
       50% { transform: scale(1.03); }
@@ -89,7 +86,6 @@
       animation: subtlePulse 0.7s infinite;
     }
 
-    /* Custom scrollbar for drawers */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -102,7 +98,6 @@
       border-radius: 999px;
     }
 
-    /* Confetti canvas overlay */
     #confetti-canvas {
       position: fixed;
       inset: 0;
@@ -142,13 +137,13 @@
             <span id="header-room-code">----</span>
           </button>
 
-          <!-- TTS Quick Toggle (visible anytime) -->
+          <!-- TTS Quick Toggle -->
           <button id="header-tts-btn" title="Toggle Read Cards Aloud (TTS)" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-slate-300 flex items-center gap-1.5 transition active:scale-95">
             <span id="header-tts-icon">🔇</span>
             <span class="hidden md:inline">TTS</span>
           </button>
 
-          <!-- AI Imperial Judge Quick Toggle (visible anytime) -->
+          <!-- AI Imperial Judge Quick Toggle -->
           <button id="header-ai-btn" title="Toggle AI Imperial Judge Mode" class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-semibold text-slate-300 flex items-center gap-1.5 transition active:scale-95">
             <span>🤖</span>
             <span class="hidden md:inline">AI Judge</span>
@@ -190,7 +185,7 @@
         <!-- Setup Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-          <!-- Left Column: Players / Teams & Multi-Device Room -->
+          <!-- Left Column: Play Style, Room Sync & Players/Teams -->
           <div class="lg:col-span-7 bg-carddark/90 border border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
             <!-- Connection Mode Switcher: Pass & Play vs Multi-Device Room -->
             <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
@@ -276,6 +271,115 @@
                 </button>
               </div>
             </div>
+
+            <!-- Players / Teams Mode Switcher -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Who's Playing?</div>
+              <div class="inline-flex bg-black/50 p-1 rounded-xl border border-white/10 text-xs font-bold">
+                <button id="mode-players-btn" type="button" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-red-500 to-orange-500 text-white shadow transition">
+                  Players
+                </button>
+                <button id="mode-teams-btn" type="button" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition">
+                  Teams
+                </button>
+              </div>
+            </div>
+
+            <!-- Players Mode Panel -->
+            <div id="players-mode-panel" class="space-y-3">
+              <div class="flex gap-2">
+                <input id="new-player-input" type="text" maxlength="20" placeholder="Add a player name..."
+                  class="flex-1 bg-black/40 border border-white/15 focus:border-orange-400 rounded-xl px-3.5 py-2.5 text-sm outline-none placeholder:text-slate-500" />
+                <button id="add-player-btn" type="button" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-bold text-sm shadow transition active:scale-95">
+                  Add
+                </button>
+              </div>
+              <div id="players-list" class="flex flex-wrap gap-2">
+                <!-- Populated by JS -->
+              </div>
+              <p class="text-[11px] text-slate-400">Tip: At least 2 players recommended (3+ works best with a rotating Judge).</p>
+            </div>
+
+            <!-- Teams Mode Panel -->
+            <div id="teams-mode-panel" class="hidden space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input id="team-a-input" type="text" maxlength="24" value="Team Chili 🔥" placeholder="Team 1 Name"
+                  class="w-full bg-black/40 border border-red-500/30 focus:border-red-400 rounded-xl px-3.5 py-2.5 text-sm outline-none placeholder:text-slate-500" />
+                <input id="team-b-input" type="text" maxlength="24" value="Team Ice 🧊" placeholder="Team 2 Name"
+                  class="w-full bg-black/40 border border-sky-500/30 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-sm outline-none placeholder:text-slate-500" />
+              </div>
+              <p class="text-[11px] text-slate-400">In Teams mode, one person acts as the Table Judge while the two teams debate each hot take.</p>
+            </div>
+
+            <!-- Feature Toggles (TTS & AI Judge) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+              <button id="setup-tts-toggle" type="button" class="flex items-center justify-between gap-2 p-3 rounded-2xl border border-white/15 bg-black/40 hover:bg-white/5 text-left transition active:scale-[0.98]">
+                <div>
+                  <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>🔊</span> Read Cards Aloud
+                  </div>
+                  <div class="text-[11px] text-slate-400">Auto-read prompts via TTS</div>
+                </div>
+                <span id="setup-tts-pill" class="w-10 h-6 rounded-full bg-white/15 relative transition shrink-0">
+                  <span id="setup-tts-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span>
+                </span>
+              </button>
+
+              <button id="setup-ai-toggle" type="button" class="flex items-center justify-between gap-2 p-3 rounded-2xl border border-white/15 bg-black/40 hover:bg-white/5 text-left transition active:scale-[0.98]">
+                <div>
+                  <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                    <span>🤖</span> AI Imperial Judge
+                  </div>
+                  <div class="text-[11px] text-slate-400">Mic debate + AI verdict</div>
+                </div>
+                <span id="setup-ai-pill" class="w-10 h-6 rounded-full bg-white/15 relative transition shrink-0">
+                  <span id="setup-ai-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Categories, Goal & Start -->
+          <div class="lg:col-span-5 bg-carddark/90 border border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col justify-between space-y-5">
+            <div class="space-y-4">
+              <!-- Decks / Categories -->
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Prompt Decks</span>
+                  <button id="toggle-all-decks-btn" type="button" class="text-xs font-bold text-orange-300 hover:text-amber-200 transition">
+                    Select All
+                  </button>
+                </div>
+                <div id="deck-toggles" class="grid grid-cols-2 gap-2">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+
+              <!-- Points to Win -->
+              <div class="space-y-2.5 pt-2 border-t border-white/10">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block">Points to Win</span>
+                <div class="grid grid-cols-3 gap-2">
+                  <button data-points="3" type="button" class="pts-btn py-2.5 rounded-xl border border-white/15 bg-black/30 hover:bg-white/10 font-bold text-sm transition">
+                    3 pts
+                  </button>
+                  <button data-points="5" type="button" class="pts-btn py-2.5 rounded-xl border-2 border-orange-400 bg-orange-500/20 text-orange-200 font-bold text-sm transition">
+                    5 pts
+                  </button>
+                  <button data-points="10" type="button" class="pts-btn py-2.5 rounded-xl border border-white/15 bg-black/30 hover:bg-white/10 font-bold text-sm transition">
+                    10 pts
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <button id="start-game-btn" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-red-500 via-orange-500 to-amber-500 hover:brightness-110 text-white font-display font-bold text-xl shadow-xl shadow-orange-600/25 transition active:scale-[0.98]">
+                🔥 Start Debate Night
+              </button>
+              <div id="deck-count-summary" class="text-center text-xs text-slate-400 font-medium">
+                72 cards ready in deck
+              </div>
+            </div>
           </div>
 
         </div>
@@ -333,7 +437,6 @@
             <!-- Front Face (Active Prompt) -->
             <div class="card-face w-full min-h-[250px] sm:min-h-[280px] rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-2xl border border-orange-400/40 relative overflow-hidden"
                  style="background: linear-gradient(145deg, #b91c1c 0%, #ea580c 55%, #f59e0b 100%);">
-              <!-- Subtle watermark -->
               <div class="absolute -right-8 -bottom-10 text-[150px] opacity-10 pointer-events-none select-none">🌶️</div>
 
               <div class="flex items-center justify-between gap-2 relative z-10">
@@ -356,16 +459,58 @@
                   Hot Takes • Debate Card
                 </span>
                 <div class="flex items-center gap-2">
-                  <button id="read-again-btn" class="px-3 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                  <button id="read-again-btn" type="button" class="px-3 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
                     <span>🔊</span> Read Again
                   </button>
-                  <button id="skip-card-btn" class="px-3.5 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                  <button id="skip-card-btn" type="button" class="px-3.5 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
                     <span>🔄</span> Skip / Redraw
                   </button>
                 </div>
               </div>
             </div>
-        <!-- Judge Verdict Section (Human Mode) -->
+          </div>
+        </div>
+
+        <!-- 60-Second Debate Timer -->
+        <div class="max-w-2xl mx-auto bg-carddark/90 border border-white/10 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="text-2xl">⏱️</span>
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Debate Timer</div>
+                <div id="timer-display" class="font-display text-3xl font-bold text-amber-300 leading-none">01:00</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="timer-toggle-btn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:brightness-110 text-white font-bold text-xs sm:text-sm shadow transition active:scale-95">
+                Start
+              </button>
+              <button id="timer-reset-btn" type="button" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-bold text-xs sm:text-sm transition active:scale-95">
+                Reset
+              </button>
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-black/40 rounded-full overflow-hidden border border-white/10">
+            <div id="timer-bar" class="h-full bg-gradient-to-r from-red-500 via-orange-500 to-amber-400 transition-all duration-1000 ease-linear" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <!-- Step 1: Pick Stances -->
+        <div class="max-w-2xl mx-auto bg-carddark/90 border border-white/10 rounded-3xl p-5 space-y-3.5 shadow-xl">
+          <div>
+            <h3 class="font-display text-lg font-bold flex items-center gap-2">
+              <span>🗣️</span> 1. Pick Your Stance
+            </h3>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Tap each player's or team's position before the debate begins.
+            </p>
+          </div>
+          <div id="stance-grid" class="space-y-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Step 2: Judge Verdict Section (Human Mode) -->
         <div id="human-verdict-section" class="max-w-2xl mx-auto bg-gradient-to-br from-[#231919] to-[#171923] border border-orange-500/30 rounded-3xl p-5 space-y-4 shadow-xl">
           <div>
             <h3 class="font-display text-lg font-bold flex items-center gap-2">
@@ -377,19 +522,19 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <button data-verdict="agree" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-red-600/20 transition active:scale-95">
+            <button data-verdict="agree" type="button" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-red-600/20 transition active:scale-95">
               AGREE 🔥 Wins
             </button>
-            <button data-verdict="disagree" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-sky-600 to-cyan-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-sky-600/20 transition active:scale-95">
+            <button data-verdict="disagree" type="button" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-sky-600 to-cyan-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-sky-600/20 transition active:scale-95">
               DISAGREE 🧊 Wins
             </button>
-            <button data-verdict="depends" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-purple-600/20 transition active:scale-95">
+            <button data-verdict="depends" type="button" class="verdict-btn py-3.5 px-4 rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-500 hover:brightness-110 text-white font-display font-bold text-base shadow-lg shadow-purple-600/20 transition active:scale-95">
               IT DEPENDS 🤷 Wins
             </button>
           </div>
         </div>
 
-        <!-- AI Imperial Judge Section (AI Mode) -->
+        <!-- Step 2: AI Imperial Judge Section (AI Mode) -->
         <div id="ai-judge-section" class="hidden max-w-2xl mx-auto bg-gradient-to-br from-[#231426] via-[#1c1624] to-[#131824] border border-amber-400/40 rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -465,7 +610,7 @@
                 🔊 Read Verdict
               </button>
               <button id="ai-award-next-btn" type="button" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white text-xs sm:text-sm font-bold shadow transition active:scale-95">
-                Award Points & Next Round →
+                Award Points &amp; Next Round →
               </button>
             </div>
           </div>
@@ -491,10 +636,10 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
-            <button id="play-again-btn" class="py-3.5 px-5 rounded-2xl bg-gradient-to-r from-red-500 via-orange-500 to-amber-500 hover:brightness-110 text-white font-display font-bold text-lg shadow-lg transition active:scale-95">
+            <button id="play-again-btn" type="button" class="py-3.5 px-5 rounded-2xl bg-gradient-to-r from-red-500 via-orange-500 to-amber-500 hover:brightness-110 text-white font-display font-bold text-lg shadow-lg transition active:scale-95">
               🔥 Play Again
             </button>
-            <button id="back-to-setup-btn" class="py-3.5 px-5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-display font-bold text-lg transition active:scale-95">
+            <button id="back-to-setup-btn" type="button" class="py-3.5 px-5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-display font-bold text-lg transition active:scale-95">
               ⚙️ Change Setup
             </button>
           </div>
@@ -512,7 +657,7 @@
       <h2 class="font-display text-xl font-bold flex items-center gap-2">
         <span>🏆</span> Live Leaderboard
       </h2>
-      <button id="close-scoreboard-btn" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
+      <button id="close-scoreboard-btn" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
     </div>
 
     <div class="flex-1 overflow-y-auto p-4 space-y-5">
@@ -536,7 +681,7 @@
         <h3 class="font-display text-xl font-bold flex items-center gap-2">
           <span>✍️</span> Add Custom Hot Take
         </h3>
-        <button id="close-custom-btn" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
+        <button id="close-custom-btn" type="button" class="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">✕</button>
       </div>
 
       <div class="space-y-3">
@@ -553,7 +698,7 @@
         </div>
       </div>
 
-      <button id="save-custom-card-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-500 to-orange-500 hover:brightness-110 font-bold text-sm text-white shadow-lg transition active:scale-95">
+      <button id="save-custom-card-btn" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-500 to-orange-500 hover:brightness-110 font-bold text-sm text-white shadow-lg transition active:scale-95">
         Save Card to Deck
       </button>
 
@@ -575,7 +720,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     window.HotTakesCloud = {
       available: false,
@@ -648,7 +793,6 @@
         );
       },
 
-      // ---- WebRTC Signaling Helpers (Firestore Subcollections) ----
       signalCollection(code, type) {
         return collection(this.db, 'artifacts', this.appId, 'public', 'data', 'hot_takes_rooms', code.toUpperCase(), type);
       },
@@ -696,7 +840,10 @@
   </script>
 
   <script>
-    // ==================== CATEGORIES & BUILT-IN DECK (72+ CARDS) ====================
+    // ==================== CONFIG & CATEGORIES ====================
+    // Optional: set your serverless proxy URL to keep your Gemini API key private on public sites.
+    const AI_JUDGE_PROXY_URL = "";
+
     const CATEGORIES = [
       { id: 'food', label: 'Spicy Food', emoji: '🍕', color: 'from-red-500/20 to-orange-500/20' },
       { id: 'life', label: 'Everyday Life', emoji: '🛒', color: 'from-amber-500/20 to-yellow-500/20' },
@@ -803,46 +950,40 @@
       pointsToWin: 5,
       customCards: [],
 
-      // Active game state
       deck: [],
       currentCard: null,
       round: 1,
       judgeIndex: 0,
-      scores: {}, // { name: number }
-      stances: {}, // { name: 'agree' | 'disagree' | 'depends' | null }
+      scores: {},
+      stances: {},
       history: [],
 
-      // Timer state
       timerSeconds: 60,
       timerRunning: false,
       timerInterval: null,
 
-      // New feature toggles
       ttsEnabled: false,
       aiJudgeMode: false,
 
-      // AI Judge & Speech Recognition state
       pendingAiWinner: null,
       activeRecognition: null,
-      recordingSide: null, // 'agree' | 'disagree' | null
+      recordingSide: null,
 
-      // Multi-Device Room state
       playStyle: 'local', // 'local' | 'room'
       roomCode: null,
       isHost: false,
       myName: '',
       myMicUnmuted: false,
-      micStates: {}, // { playerName: boolean }
+      micStates: {},
       roomApplyingUpdate: false,
 
-      // WebRTC Video + Audio state (default OFF)
       videoEnabled: false,
       localCamOn: false,
       localMicOn: false,
-      camStates: {}, // { playerName: boolean }
+      camStates: {},
       localStream: null,
-      peerConnections: {}, // { peerName: RTCPeerConnection }
-      remoteStreams: {}, // { peerName: MediaStream }
+      peerConnections: {},
+      remoteStreams: {},
       rtcStartedForRoom: null,
     };
 
@@ -922,6 +1063,129 @@
       return state.mode === 'teams' ? state.teams : state.players;
     }
 
+    // ==================== MISSING FUNCTIONS RESTORED ====================
+    function renderPlayersList() {
+      const container = $('players-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (state.players.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-500 italic">No players added yet.</span>`;
+        return;
+      }
+
+      state.players.forEach((name, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-sm font-semibold text-white';
+        chip.innerHTML = `
+          <span>${name}</span>
+          <button type="button" data-remove-player="${idx}" class="text-slate-400 hover:text-red-400 text-xs font-bold leading-none">✕</button>
+        `;
+        container.appendChild(chip);
+      });
+
+      container.querySelectorAll('[data-remove-player]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.players.splice(Number(btn.dataset.removePlayer), 1);
+          renderPlayersList();
+        });
+      });
+    }
+
+    function renderDeckToggles() {
+      const container = $('deck-toggles');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const allCards = [...BUILT_IN_CARDS, ...state.customCards];
+
+      CATEGORIES.forEach(cat => {
+        const isSelected = state.selectedCategories.includes(cat.id);
+        const count = allCards.filter(c => c.category === cat.id).length;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left text-xs font-bold transition active:scale-95 ${
+          isSelected
+            ? `bg-gradient-to-r ${cat.color} border-orange-400/60 text-white shadow`
+            : 'bg-black/30 border-white/10 text-slate-400 hover:bg-white/5'
+        }`;
+        btn.innerHTML = `
+          <span class="truncate">${cat.emoji} ${cat.label}</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-black/30 text-slate-200">${count}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (isSelected) {
+            if (state.selectedCategories.length === 1) {
+              showToast('Keep at least one category selected!');
+              return;
+            }
+            state.selectedCategories = state.selectedCategories.filter(id => id !== cat.id);
+          } else {
+            state.selectedCategories.push(cat.id);
+          }
+          renderDeckToggles();
+        });
+        container.appendChild(btn);
+      });
+
+      const poolCount = getActivePool().length;
+      const summary = $('deck-count-summary');
+      if (summary) {
+        summary.textContent = `${poolCount} card${poolCount === 1 ? '' : 's'} ready in deck`;
+      }
+    }
+
+    function resetStances() {
+      state.stances = {};
+      getParticipants().forEach(name => {
+        state.stances[name] = null;
+      });
+    }
+
+    function startGame() {
+      if (state.mode === 'teams') {
+        const a = ($('team-a-input').value.trim() || 'Team Chili 🔥');
+        const b = ($('team-b-input').value.trim() || 'Team Ice 🧊');
+        state.teams = [a, b];
+      } else if (state.players.length < 2) {
+        showToast('Add at least 2 players to start!');
+        return;
+      }
+
+      const pool = getActivePool();
+      if (pool.length === 0) {
+        showToast('Select at least one category deck!');
+        return;
+      }
+
+      state.deck = shuffle(pool);
+      state.round = 1;
+      state.judgeIndex = 0;
+      state.history = [];
+      state.scores = {};
+      getParticipants().forEach(name => {
+        state.scores[name] = 0;
+      });
+      resetStances();
+
+      $('setup-screen').classList.add('hidden');
+      $('victory-screen').classList.add('hidden');
+      $('game-screen').classList.remove('hidden');
+      $('open-scoreboard-btn').classList.remove('hidden');
+
+      updateGameHeader();
+      renderStanceGrid();
+      renderScoreboard();
+      drawNextCard(false);
+      resetTimer();
+      syncToggleUI();
+
+      if (state.roomCode && state.isHost) {
+        pushRoomUpdate(buildRoomSnapshot('playing'));
+      }
+    }
+
     // ==================== TEXT-TO-SPEECH (TTS) ====================
     function stopSpeech() {
       if ('speechSynthesis' in window) {
@@ -955,12 +1219,12 @@
         state.activeRecognition = null;
       }
       state.recordingSide = null;
-      $('rec-agree-label').textContent = 'Record';
-      $('rec-disagree-label').textContent = 'Record';
-      $('rec-agree-dot').textContent = '🎙️';
-      $('rec-disagree-dot').textContent = '🎙️';
-      $('rec-agree-btn').classList.remove('animate-pulse', 'ring-2', 'ring-white');
-      $('rec-disagree-btn').classList.remove('animate-pulse', 'ring-2', 'ring-white');
+      if ($('rec-agree-label')) $('rec-agree-label').textContent = 'Record';
+      if ($('rec-disagree-label')) $('rec-disagree-label').textContent = 'Record';
+      if ($('rec-agree-dot')) $('rec-agree-dot').textContent = '🎙️';
+      if ($('rec-disagree-dot')) $('rec-disagree-dot').textContent = '🎙️';
+      if ($('rec-agree-btn')) $('rec-agree-btn').classList.remove('animate-pulse', 'ring-2', 'ring-white');
+      if ($('rec-disagree-btn')) $('rec-disagree-btn').classList.remove('animate-pulse', 'ring-2', 'ring-white');
     }
 
     function toggleRecording(side) {
@@ -1009,6 +1273,7 @@
           }
         }
         targetInput.value = (finalTranscript + interim).trim();
+        pushRoomUpdate(side === 'agree' ? { agreeArg: targetInput.value } : { disagreeArg: targetInput.value });
       };
 
       recognition.onerror = (event) => {
@@ -1034,7 +1299,7 @@
       }
     }
 
-    // ==================== AI IMPERIAL JUDGE (GEMINI API) ====================
+    // ==================== AI IMPERIAL JUDGE ====================
     async function summonImperialJudge() {
       stopRecording();
       stopSpeech();
@@ -1051,8 +1316,9 @@
       btn.disabled = true;
       btn.innerHTML = `<span class="animate-spin inline-block">⏳</span> The Imperial Judge is Deliberating...`;
 
-      const apiKey = "";
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const apiUrl = AI_JUDGE_PROXY_URL
+        ? AI_JUDGE_PROXY_URL
+        : `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=`;
 
       const prompt = `
 Hot Take Prompt: "${state.currentCard?.text || ''}"
@@ -1096,11 +1362,13 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
         $('ai-verdict-text').textContent = parsed.commentary;
         $('ai-verdict-result').classList.remove('hidden');
 
+        pushRoomUpdate({ aiVerdict: { winner: parsed.winner, commentary: parsed.commentary } });
+
         if (state.ttsEnabled) {
           speakText(`${parsed.commentary} Therefore, the ${parsed.winner} side wins!`);
         }
       } catch (err) {
-        showToast('Could not reach the AI Judge right now. Try again!');
+        showToast('Could not reach the AI Judge. Configure AI_JUDGE_PROXY_URL or use Human Judge mode.');
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<span>⚖️</span> Summon AI Imperial Judge Verdict`;
@@ -1108,40 +1376,42 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
     }
 
     function syncToggleUI() {
-      // Setup screen pills
       const ttsPill = $('setup-tts-pill');
       const ttsKnob = $('setup-tts-knob');
       const ttsBtn = $('setup-tts-toggle');
-      if (state.ttsEnabled) {
-        ttsPill.classList.replace('bg-white/15', 'bg-orange-500');
-        ttsKnob.style.transform = 'translateX(16px)';
-        ttsBtn.classList.add('border-orange-400/60', 'bg-orange-500/10');
-        $('header-tts-icon').textContent = '🔊';
-        $('header-tts-btn').classList.add('border-orange-400/60', 'bg-orange-500/20', 'text-amber-200');
-      } else {
-        ttsPill.classList.replace('bg-orange-500', 'bg-white/15');
-        ttsKnob.style.transform = 'translateX(0px)';
-        ttsBtn.classList.remove('border-orange-400/60', 'bg-orange-500/10');
-        $('header-tts-icon').textContent = '🔇';
-        $('header-tts-btn').classList.remove('border-orange-400/60', 'bg-orange-500/20', 'text-amber-200');
+      if (ttsPill && ttsKnob && ttsBtn) {
+        if (state.ttsEnabled) {
+          ttsPill.classList.replace('bg-white/15', 'bg-orange-500');
+          ttsKnob.style.transform = 'translateX(16px)';
+          ttsBtn.classList.add('border-orange-400/60', 'bg-orange-500/10');
+          $('header-tts-icon').textContent = '🔊';
+          $('header-tts-btn').classList.add('border-orange-400/60', 'bg-orange-500/20', 'text-amber-200');
+        } else {
+          ttsPill.classList.replace('bg-orange-500', 'bg-white/15');
+          ttsKnob.style.transform = 'translateX(0px)';
+          ttsBtn.classList.remove('border-orange-400/60', 'bg-orange-500/10');
+          $('header-tts-icon').textContent = '🔇';
+          $('header-tts-btn').classList.remove('border-orange-400/60', 'bg-orange-500/20', 'text-amber-200');
+        }
       }
 
       const aiPill = $('setup-ai-pill');
       const aiKnob = $('setup-ai-knob');
       const aiBtn = $('setup-ai-toggle');
-      if (state.aiJudgeMode) {
-        aiPill.classList.replace('bg-white/15', 'bg-amber-500');
-        aiKnob.style.transform = 'translateX(16px)';
-        aiBtn.classList.add('border-amber-400/60', 'bg-amber-500/10');
-        $('header-ai-btn').classList.add('border-amber-400/60', 'bg-amber-500/20', 'text-amber-200');
-      } else {
-        aiPill.classList.replace('bg-amber-500', 'bg-white/15');
-        aiKnob.style.transform = 'translateX(0px)';
-        aiBtn.classList.remove('border-amber-400/60', 'bg-amber-500/10');
-        $('header-ai-btn').classList.remove('border-amber-400/60', 'bg-amber-500/20', 'text-amber-200');
+      if (aiPill && aiKnob && aiBtn) {
+        if (state.aiJudgeMode) {
+          aiPill.classList.replace('bg-white/15', 'bg-amber-500');
+          aiKnob.style.transform = 'translateX(16px)';
+          aiBtn.classList.add('border-amber-400/60', 'bg-amber-500/10');
+          $('header-ai-btn').classList.add('border-amber-400/60', 'bg-amber-500/20', 'text-amber-200');
+        } else {
+          aiPill.classList.replace('bg-amber-500', 'bg-white/15');
+          aiKnob.style.transform = 'translateX(0px)';
+          aiBtn.classList.remove('border-amber-400/60', 'bg-amber-500/10');
+          $('header-ai-btn').classList.remove('border-amber-400/60', 'bg-amber-500/20', 'text-amber-200');
+        }
       }
 
-      // Toggle Judge sections in game view
       if (state.aiJudgeMode) {
         $('human-verdict-section').classList.add('hidden');
         $('ai-judge-section').classList.remove('hidden');
@@ -1150,7 +1420,6 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
         $('ai-judge-section').classList.add('hidden');
       }
 
-      // Show per-phone mic bar when in Multi-Device Room Mode
       if (state.roomCode) {
         $('room-mic-bar').classList.remove('hidden');
         $('room-mic-bar').classList.add('flex');
@@ -1162,7 +1431,6 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
         $('header-room-badge').classList.add('hidden');
       }
 
-      // Setup Video toggle pill
       const vPill = $('setup-video-pill');
       const vKnob = $('setup-video-knob');
       const vBtn = $('setup-video-toggle');
@@ -1178,7 +1446,6 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
         }
       }
 
-      // Show compact WebRTC Video strip when enabled in Room Mode
       if (state.roomCode && state.videoEnabled) {
         $('video-strip-container').classList.remove('hidden');
         renderVideoTiles();
@@ -1450,7 +1717,7 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
           const video = document.createElement('video');
           video.autoplay = true;
           video.playsInline = true;
-          video.muted = isSelf; // Mute local preview to prevent audio feedback
+          video.muted = isSelf;
           video.srcObject = stream;
           video.className = 'w-full h-full object-cover' + (isSelf ? ' scale-x-[-1]' : '');
           tile.appendChild(video);
@@ -1669,6 +1936,8 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
       pushRoomUpdate({ micStates: state.micStates });
       renderStanceGrid();
     }
+
+    // ==================== GAME FLOW ====================
     function drawNextCard(animate = true) {
       stopSpeech();
       stopRecording();
@@ -1696,6 +1965,12 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
         if (state.ttsEnabled) {
           readCurrentCard(false);
         }
+        pushRoomUpdate({
+          currentCard: state.currentCard,
+          agreeArg: '',
+          disagreeArg: '',
+          aiVerdict: null,
+        });
       };
 
       if (!animate) {
@@ -1710,6 +1985,7 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
         inner.classList.remove('is-flipped');
       }, 320);
     }
+
     function updateGameHeader() {
       const participants = getParticipants();
       $('round-number').textContent = state.round;
@@ -1727,6 +2003,7 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
 
     function renderStanceGrid() {
       const grid = $('stance-grid');
+      if (!grid) return;
       grid.innerHTML = '';
       const participants = getParticipants();
 
@@ -1765,9 +2042,9 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
               <span class="text-[11px] text-amber-300 font-bold">${score} pts</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button data-player="${idx}" data-stance="agree" class="${btnClass('agree', 'bg-red-500/30 border-red-400 text-red-100')}">Agree 🔥</button>
-              <button data-player="${idx}" data-stance="disagree" class="${btnClass('disagree', 'bg-sky-500/30 border-sky-400 text-sky-100')}">Disagree 🧊</button>
-              <button data-player="${idx}" data-stance="depends" class="${btnClass('depends', 'bg-purple-500/30 border-purple-400 text-purple-100')}">Depends 🤷</button>
+              <button type="button" data-player="${idx}" data-stance="agree" class="${btnClass('agree', 'bg-red-500/30 border-red-400 text-red-100')}">Agree 🔥</button>
+              <button type="button" data-player="${idx}" data-stance="disagree" class="${btnClass('disagree', 'bg-sky-500/30 border-sky-400 text-sky-100')}">Disagree 🧊</button>
+              <button type="button" data-player="${idx}" data-stance="depends" class="${btnClass('depends', 'bg-purple-500/30 border-purple-400 text-purple-100')}">Depends 🤷</button>
             </div>
           `;
         }
@@ -1817,14 +2094,13 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
 
       renderScoreboard();
 
-      // Check for victory
       const topScore = Math.max(...Object.values(state.scores));
       if (topScore >= state.pointsToWin) {
         showVictoryScreen();
+        pushRoomUpdate({ phase: 'victory', scores: state.scores });
         return;
       }
 
-      // Advance round & rotate judge
       state.round += 1;
       if (state.mode === 'players') {
         state.judgeIndex = (state.judgeIndex + 1) % state.players.length;
@@ -1834,6 +2110,12 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
       renderStanceGrid();
       drawNextCard(true);
       resetTimer();
+      pushRoomUpdate({
+        round: state.round,
+        judgeIndex: state.judgeIndex,
+        scores: state.scores,
+        stances: state.stances,
+      });
     }
 
     function renderScoreboard() {
@@ -1962,7 +2244,7 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
               <span class="text-[10px] font-bold uppercase text-orange-300">${meta.emoji} ${meta.label}</span>
               <p class="text-slate-200">${c.text}</p>
             </div>
-            <button data-del-custom="${idx}" class="text-slate-400 hover:text-red-400 font-bold">✕</button>
+            <button type="button" data-del-custom="${idx}" class="text-slate-400 hover:text-red-400 font-bold">✕</button>
           </div>
         `;
       }).join('');
@@ -2021,7 +2303,7 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
 
     // ==================== EVENT LISTENERS ====================
     function initEvents() {
-      // Mode toggles
+      // Players / Teams mode toggles
       $('mode-players-btn').addEventListener('click', () => {
         state.mode = 'players';
         $('players-mode-panel').classList.remove('hidden');
@@ -2029,8 +2311,15 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
         $('mode-players-btn').className = 'px-3 py-1.5 rounded-lg bg-gradient-to-r from-red-500 to-orange-500 text-white shadow transition';
         $('mode-teams-btn').className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
       });
+      $('mode-teams-btn').addEventListener('click', () => {
+        state.mode = 'teams';
+        $('teams-mode-panel').classList.remove('hidden');
+        $('players-mode-panel').classList.add('hidden');
+        $('mode-teams-btn').className = 'px-3 py-1.5 rounded-lg bg-gradient-to-r from-red-500 to-orange-500 text-white shadow transition';
+        $('mode-players-btn').className = 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white transition';
+      });
 
-      // Play Style toggles: Pass & Play vs Multi-Device Room
+      // Play Style toggles
       $('playstyle-local-btn').addEventListener('click', () => {
         state.playStyle = 'local';
         $('room-mode-panel').classList.add('hidden');
@@ -2065,7 +2354,7 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
       $('copy-room-link-btn').addEventListener('click', copyShareLink);
       $('header-room-badge').addEventListener('click', copyShareLink);
 
-      // Sync typed transcripts in Multi-Device Room Mode
+      // Sync typed transcripts
       $('agree-arg-input').addEventListener('input', (e) => {
         pushRoomUpdate({ agreeArg: e.target.value });
       });
@@ -2111,6 +2400,15 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
       // Start game
       $('start-game-btn').addEventListener('click', startGame);
 
+      // Timer controls
+      $('timer-toggle-btn').addEventListener('click', toggleTimer);
+      $('timer-reset-btn').addEventListener('click', resetTimer);
+
+      // Verdict buttons (Human Judge mode)
+      document.querySelectorAll('.verdict-btn').forEach(btn => {
+        btn.addEventListener('click', () => submitVerdict(btn.dataset.verdict));
+      });
+
       // Skip / Redraw card
       $('skip-card-btn').addEventListener('click', () => {
         drawNextCard(true);
@@ -2122,7 +2420,7 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
         readCurrentCard(true);
       });
 
-      // TTS toggles (Setup + Header)
+      // TTS toggles
       const toggleTts = () => {
         state.ttsEnabled = !state.ttsEnabled;
         if (!state.ttsEnabled) stopSpeech();
@@ -2132,7 +2430,7 @@ You are the Imperial Judge of a spicy party debate game. Be theatrical, authorit
       $('setup-tts-toggle').addEventListener('click', toggleTts);
       $('header-tts-btn').addEventListener('click', toggleTts);
 
-      // AI Imperial Judge toggles (Setup + Header)
+      // AI Imperial Judge toggles
       const toggleAi = () => {
         state.aiJudgeMode = !state.aiJudgeMode;
         if (!state.aiJudgeMode) stopRecording();
